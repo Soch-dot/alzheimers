@@ -16,7 +16,7 @@ import {
   sectionResponseCounts,
 } from '../../mmse/batch';
 import { MMSE_SECTIONS } from '../../mmse/config';
-import { evaluateMmseBatch, extractApiError, isTimeoutError } from '../../api';
+import { evaluateMmseBatch } from '../../api';
 import { useAssessmentMode } from '../../mmse/mode';
 import { MMSEIntroduction } from './MMSEIntroduction';
 import { MMSESummary } from './MMSESummary';
@@ -167,21 +167,11 @@ export const MMSEAssessment: React.FC<MMSEAssessmentProps> = ({
       }
     } catch (err) {
       setPhase('error');
-      const detail = extractApiError(err) || null;
-      if (isTimeoutError(err)) {
-        setBatchError({
-          title: 'AI assessment timed out.',
-          subtitle:
-            'The assessment request took too long and was cancelled. Please retry, or score the items manually.',
-          detail,
-        });
-      } else {
-        setBatchError({
-          title: 'AI assessment unavailable',
-          subtitle: 'The selected AI provider is currently unavailable.',
-          detail,
-        });
-      }
+      setBatchError({
+        title: 'Offline MMSE evaluation failed',
+        subtitle: 'An unexpected error occurred while scoring responses locally.',
+        detail: err instanceof Error ? err.message : null,
+      });
     }
   };
 
@@ -285,11 +275,11 @@ export const MMSEAssessment: React.FC<MMSEAssessmentProps> = ({
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-[0.08em]">
               MMSE Assessment · {step} of {MMSE_SECTIONS.length}
             </p>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleReTake}
-                className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
+                className="px-3 py-1.5 rounded-lg text-xs font-medium border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
               >
                 Re-take MMSE
               </button>
@@ -297,7 +287,7 @@ export const MMSEAssessment: React.FC<MMSEAssessmentProps> = ({
                 <button
                   type="button"
                   onClick={onRestartAssessment}
-                  className="text-xs text-gray-500 hover:text-rose-300 transition-colors"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 transition-colors"
                 >
                   Restart Assessment
                 </button>
@@ -333,21 +323,21 @@ export const MMSEAssessment: React.FC<MMSEAssessmentProps> = ({
         </SectionNavigationContext.Provider>
 
         {/* Stable navigation: reachable at the end of the section content */}
-        <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+        <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setStep((current) => Math.max(current - 1, 1))}
             disabled={step === 1 || assessing}
-            className="px-5 py-2.5 rounded-lg text-sm font-semibold border border-white/10 bg-white/5 text-gray-300 transition-all duration-200 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-[44px] px-5 py-2.5 rounded-lg text-sm font-semibold border border-white/10 bg-white/5 text-gray-300 transition-all duration-200 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Back
           </button>
-          <p className="text-xs text-gray-500 text-center">{centerMessage}</p>
+          <p className="order-first sm:order-none w-full sm:w-auto text-xs text-gray-500 text-center">{centerMessage}</p>
           <button
             type="button"
             onClick={goToNext}
             disabled={!navigable || assessing}
-            className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white transition-all duration-200 hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-[44px] px-5 py-2.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white transition-all duration-200 hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {step === MMSE_SECTIONS.length ? 'View Summary' : 'Next'}
           </button>

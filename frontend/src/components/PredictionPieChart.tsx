@@ -1,78 +1,106 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Chart as ChartJS,
   ArcElement,
   Tooltip,
+  Legend,
   CategoryScale,
   LinearScale,
 } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
+import type { RiskLevel } from '../ml/predict';
 
-ChartJS.register(ArcElement, Tooltip, CategoryScale, LinearScale);
+ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale);
 
 interface PredictionPieChartProps {
-  probabilities: {
-    Nondemented: number;
-    Converted: number;
-    Demented: number;
-  };
+  probability: number;
+  riskLevel: RiskLevel;
 }
 
-export const PredictionPieChart: React.FC<PredictionPieChartProps> = ({ probabilities }) => {
+export const PredictionPieChart: React.FC<PredictionPieChartProps> = ({
+  probability,
+  riskLevel,
+}) => {
   const chartRef = useRef<ChartJS<'pie'>>(null);
+  const [isLight, setIsLight] = useState(
+    () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light'
+  );
+
+  useEffect(() => {
+    const el = document.documentElement;
+    const sync = () => setIsLight(el.dataset.theme === 'light');
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(el, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, []);
+
+  const riskPct = Math.max(0, Math.min(100, probability * 100));
+  const baselinePct = Math.max(0, 100 - riskPct);
+
+  const riskColor =
+    riskLevel === 'High'
+      ? { bg: 'rgba(244, 63, 94, 0.85)', border: 'rgba(244, 63, 94, 1)' }
+      : riskLevel === 'Moderate'
+        ? { bg: 'rgba(251, 191, 36, 0.85)', border: 'rgba(245, 158, 11, 1)' }
+        : { bg: 'rgba(16, 185, 129, 0.85)', border: 'rgba(16, 185, 129, 1)' };
 
   const data = {
-    labels: ['Nondemented', 'Converted', 'Demented'],
+    labels: [
+      `Risk (${riskPct.toFixed(1)}%)`,
+      `Low-Risk Margin (${baselinePct.toFixed(1)}%)`,
+    ],
     datasets: [
       {
         label: 'Probability',
-        data: [
-          probabilities.Nondemented * 100,
-          probabilities.Converted * 100,
-          probabilities.Demented * 100,
-        ],
+        data: [riskPct, baselinePct],
         backgroundColor: [
-          'rgba(16, 185, 129, 0.8)',
-          'rgba(251, 191, 36, 0.8)',
-          'rgba(244, 63, 94, 0.8)',
+          riskColor.bg,
+          isLight ? 'rgba(148, 163, 184, 0.35)' : 'rgba(255, 255, 255, 0.14)',
         ],
         borderColor: [
-          'rgba(16, 185, 129, 1)',
-          'rgba(251, 191, 36, 1)',
-          'rgba(244, 63, 94, 1)',
+          riskColor.border,
+          isLight ? 'rgba(100, 116, 139, 0.55)' : 'rgba(255, 255, 255, 0.3)',
         ],
         borderWidth: 2,
-        hoverBackgroundColor: [
-          'rgba(16, 185, 129, 0.95)',
-          'rgba(251, 191, 36, 0.95)',
-          'rgba(244, 63, 94, 0.95)',
-        ],
       },
     ],
   };
 
   const options = {
-    responsive: false,
+    responsive: true,
     maintainAspectRatio: false,
     animation: {
       animateRotate: true,
       animateScale: true,
-      duration: 1500,
+      duration: 1000,
       easing: 'easeInOutQuart' as const,
     },
     plugins: {
-      legend: { display: false }, // legend disabled (handled manually in ResultCard)
+      legend: {
+        display: true,
+        position: 'bottom' as const,
+        labels: {
+          color: isLight ? '#1e293b' : '#e2e8f0',
+          padding: 14,
+          boxWidth: 12,
+          font: {
+            size: 12,
+            weight: 'bold' as const,
+          },
+        },
+      },
       tooltip: {
-        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-        titleColor: 'rgba(255, 255, 255, 0.95)',
-        bodyColor: 'rgba(255, 255, 255, 0.8)',
+        backgroundColor: 'rgba(15, 23, 42, 0.92)',
+        titleColor: '#ffffff',
+        bodyColor: '#e2e8f0',
         borderColor: 'rgba(255, 255, 255, 0.2)',
         borderWidth: 1,
         padding: 12,
         cornerRadius: 12,
         callbacks: {
-          label: (context: any) => {
+          label: (context: { label?: string; parsed?: number }) => {
             const label = context.label || '';
             const value = context.parsed || 0;
             return `${label}: ${value.toFixed(1)}%`;
@@ -81,20 +109,20 @@ export const PredictionPieChart: React.FC<PredictionPieChartProps> = ({ probabil
       },
     },
     elements: {
-      arc: { borderRadius: 8 },
+      arc: { borderRadius: 6 },
     },
   };
 
   useEffect(() => {
     chartRef.current?.update();
-  }, [probabilities]);
+  }, [probability, riskLevel, isLight]);
 
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: 0.4, duration: 0.5 }}
-      className="relative w-[220px] h-[220px]"
+      transition={{ delay: 0.2, duration: 0.5 }}
+      className="relative w-[240px] h-[270px] mx-auto"
     >
       <Pie ref={chartRef} data={data} options={options} />
     </motion.div>

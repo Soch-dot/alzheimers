@@ -30,7 +30,7 @@ import {
   questionTextClass,
   useSpeechRecognition,
 } from './primitives';
-import { Q11PhotoAssessment } from './Q11PhotoAssessment';
+import { Q11CanvasAssessment } from './Q11CanvasAssessment';
 
 export interface SectionProps {
   state: MMSEState;
@@ -774,11 +774,8 @@ export const CopyingSection: React.FC<SectionProps> = ({
   state,
   update,
   phase,
-  onHandoffToExaminer,
 }) => {
   const counts = sectionResponseCounts(state);
-  const mode = useAssessmentMode();
-  const examinerView = mode !== 'patient';
   return (
     <SectionShell
       title="Copying"
@@ -789,62 +786,29 @@ export const CopyingSection: React.FC<SectionProps> = ({
       kind="observation"
       instructions={
         <ExaminerInstructions>
-          Show the reference figure to the patient and ask them to copy it as
-          exactly as possible on paper. Take a clear photo of the patient&rsquo;s
-          drawing and analyze it. The AI checks the copy against the reference —
-          the examiner can accept or override the result.
+          Show the reference figure to the patient and ask them to copy the two
+          intersecting pentagons directly on the canvas below. The offline scorer
+          evaluates two 5-sided polygons with a 4-sided overlap.
         </ExaminerInstructions>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
         <p className={questionTextClass}>Please copy this picture.</p>
-        {COPYING_REFERENCE_IMAGE ? (
+        {COPYING_REFERENCE_IMAGE && (
           <img
             src={COPYING_REFERENCE_IMAGE}
             alt="Reference figure from the MMSE questionnaire"
-            className="w-full max-h-64 object-contain rounded-xl border border-white/10 bg-white/[0.03]"
+            className="w-full max-h-56 object-contain rounded-xl border border-white/10 bg-white/[0.03]"
           />
-        ) : (
-          <div className="rounded-xl border border-dashed border-white/15 bg-white/[0.02] p-6 text-center">
-            <p className="text-sm text-gray-400">
-              The reference figure from the MMSE questionnaire is not bundled with
-              this version.
-            </p>
-            <p className="text-sm text-gray-400 mt-2">
-              It will be added in a later milestone.
-            </p>
-          </div>
         )}
-        {examinerView ? (
-          <Q11PhotoAssessment
-            copying={state.copying}
-            updateCopying={(patch) =>
-              update((draft) => {
-                Object.assign(draft.copying, patch);
-              })
-            }
-          />
-        ) : (
-          <div className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-4">
-            <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-amber-300/90">
-              Pending examiner verification
-            </p>
-            <p className="text-sm text-gray-300 mt-1.5 leading-relaxed">
-              Copying is scored from a photo that the examiner takes and
-              analyzes, so it cannot be scored in Patient mode. Draw the figure
-              on paper and hand it to the examiner to finish this section.
-            </p>
-            {onHandoffToExaminer && (
-              <button
-                type="button"
-                onClick={onHandoffToExaminer}
-                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-400/30 bg-amber-500/10 text-amber-300 transition-all duration-200 hover:bg-amber-500/20"
-              >
-                Hand off to examiner
-              </button>
-            )}
-          </div>
-        )}
+        <Q11CanvasAssessment
+          copying={state.copying}
+          updateCopying={(patch) =>
+            update((draft) => {
+              Object.assign(draft.copying, patch);
+            })
+          }
+        />
       </div>
     </SectionShell>
   );

@@ -1,230 +1,122 @@
-## Alzheimer's Risk Prediction Using Clinical Features
+## CogniGuard — Offline Alzheimer's Risk Prediction & MMSE Screening PWA
 
-This project estimates Alzheimer's disease risk from a small set of routine clinical measurements. It has a FastAPI backend serving a trained machine-learning model and a React frontend for interacting with it.
+This project estimates Alzheimer's disease risk from routine clinical, functional, and cognitive measurements. Originally built with a FastAPI backend serving a 5-feature Random Forest model, the application has been refactored into a **100% client-side, offline-first Progressive Web App (PWA)** powered by an in-browser decision-tree ensemble (`frontend/src/ml/alzheimersModel.js`), deterministic/fuzzy MMSE scoring, and local PDF report generation—with **zero backend dependencies**.
 
 ### Project motivation
 
-Alzheimer's is often diagnosed late, after cognitive decline is already noticeable. This project asks whether a simple model, trained on basic clinical features, can flag patients who should get a closer look from a neurologist.
+Alzheimer's is often diagnosed late, after cognitive decline is already noticeable. This project asks whether a lightweight, offline-capable screening tool—combining an interactive Mini-Mental State Examination (MMSE) with clinical and functional features—can flag individuals who should get a closer look from a neurologist, even in low-connectivity or clinic environments.
 
 This is a screening tool, not a diagnostic one. It flags risk — it doesn't replace clinical judgment.
 
 ---
 
-## Dataset
+## Dataset & Features (10 Clinical Variables)
 
-- **Source**: PremChaurasiya07 / *Alzheimer-prediction* on GitHub — clinical tabular data, 373 rows, OASIS-style.
-- **Task**: Multi-class classification of patient status:
-  - 0 – Nondemented
-  - 1 – Converted
-  - 2 – Demented
-- The raw CSV is used for training only and isn't bundled in this repo. To retrain, download it and place it under the backend data path described below.
+The offline model (`frontend/src/ml/alzheimersModel.js`) evaluates **10 features** in exact order (`MODEL_FEATURES`):
 
-### Features used (5 clinical variables)
-
-1. **age** – patient age (years)
-2. **sex** – 1 = male, 0 = female
-3. **education_years** – years of formal education
-4. **mmse** – Mini-Mental State Examination score
-5. **ses** – socioeconomic status score
-
-The target is the grouped diagnosis (`group`), mapped to the three classes above.
+1. **MMSE** – Mini-Mental State Examination score (`0–30`, auto-populated from the interactive 11-section screening)
+2. **FunctionalAssessment** – Functional assessment score (`0–10`)
+3. **ADL** – Activities of Daily Living score (`0–10`)
+4. **MemoryComplaints** – Self/informant memory complaints (`0` = No, `1` = Yes)
+5. **BehavioralProblems** – Behavioral problems (`0` = No, `1` = Yes)
+6. **Age** – Patient age in years (`50–100`)
+7. **EducationLevel** – Education level (`0` = None, `1` = High School, `2` = Bachelor's, `3` = Higher Degree)
+8. **SleepQuality** – Sleep quality score (`4–10`)
+9. **PhysicalActivity** – Weekly physical activity (`0–10`)
+10. **FamilyHistoryAlzheimers** – Family history of Alzheimer's (`0` = No, `1` = Yes)
 
 ### A note on data leakage (CDR removal)
 
-An earlier version of this model included CDR (Clinical Dementia Rating) as an input. That was a mistake — CDR is assigned by clinicians *after* they've already assessed dementia severity, so using it to predict dementia is circular. The model was effectively being told the answer.
-
-Removing CDR was the right call: the earlier ~89% was inflated by CDR leakage, not real predictive skill. The later row-level evaluation reported approximately 76% accuracy, but that estimate is also not a valid generalization estimate — it used a row-level train/test split, so repeated visits from the same subjects appeared in both training and test sets. The honest, leakage-free subject-level baseline for this model is approximately 59.8% accuracy, with balanced accuracy approximately 48.0% and macro F1 approximately 47.5% (see below).
+An earlier 5-feature research version of this project included CDR (Clinical Dementia Rating) as an input. That was a mistake — CDR is assigned by clinicians *after* they've already assessed dementia severity, so using it to predict dementia is circular. Catching and removing CDR leakage was an important part of the project's evolution (see [MODEL_TRAINING.md](./MODEL_TRAINING.md) for full details on both the historical 5-feature baseline and the current 10-feature offline model).
 
 ---
 
-## Model
+## Offline Architecture
 
-- **Algorithm**: Random Forest classifier.
-- **Input**: the five features above, no additional feature engineering.
-- **Output**: predicted class, class index, class probabilities, and a derived "detection percentage" (probability of Converted or Demented combined).
-
-### Current performance (leakage-free subject-level baseline)
-
-| Metric | Value |
-|---|---|
-| Accuracy | ~59.8% |
-| Balanced accuracy | ~48.0% |
-| Macro F1 | ~47.5% |
-
-These are the only currently valid performance numbers. Earlier row-level evaluation reported approximately 76% accuracy, but that estimate was invalid because repeated visits from the same subjects appeared in both training and test sets. The apparent 96.74% accuracy was produced by evaluating a Random Forest trained with a row-level split that leaked subjects across training and test; it is not a valid generalization estimate.
-
-This is a subject-level research baseline, not a clinically validated result: 150 subjects total, 38 outer-test subjects, only 14 Converted subjects overall and 4 in the outer test, so Converted-class metrics are statistically unstable. It is not prospective future-conversion prediction.
-
-The trained model is saved as `best_model.pkl` under `backend/models/`. The FastAPI backend loads it at startup.
+- **Offline ML Model**: 120-tree gradient-boosted decision-tree ensemble transpiled to pure JavaScript (`frontend/src/ml/alzheimersModel.js`), lazy-loaded on demand and precached by the service worker (`dist/sw.js`).
+- **Offline MMSE Engine** (`frontend/src/mmse/offlineRules.ts`): Deterministic scoring for Orientation to Time/Place, Registration, Serial 7s / WORLD backwards, Naming, Repetition, Three-Step Command, Reading, and Writing—using number-word parsing, case-insensitive Levenshtein fuzzy matching, and sentence heuristics.
+- **Q11 Intersecting Pentagons** (`frontend/src/mmse/pentagonScorer.ts`): Interactive pointer-events `<canvas>` (Ramer–Douglas–Peucker simplification, endpoint auto-closing, vertex counting, and overlap detection) plus an offline photo-upload scanner using adaptive thresholding and flood-fill region analysis.
+- **Offline History & PDF Reports** (`frontend/src/mmse/history.ts`, `reportPdf.ts`): Full assessment backups persisted in `localStorage` with an in-app **Report Preview Modal** supporting **Color** and **Black & White** printable/Save-as-PDF formats.
 
 ---
 
 ## Project structure
 
-​```
-alzheimers_ml_project/
+```text
+alzheimers/
 ├── README.md
-├── backend/
-│   ├── models/
-│   │   └── best_model.pkl   # Trained Random Forest model
-│   ├── data/
-│   │   └── raw/
-│   │       └── Dataset.csv  # Training data (not committed)
-│   ├── Procfile
-│   ├── requirements.txt
-│   ├── runtime.txt
-│   └── src/
-│       ├── api.py
-│       └── train_clean_clinical_model.py
 └── frontend/
     ├── index.html
     ├── package.json
-    ├── package-lock.json
-    ├── postcss.config.js
-    ├── public/
-    │   └── vite.svg
-    ├── src/
-    │   ├── api.ts
-    │   ├── App.tsx
-    │   ├── components/
-    │   ├── main.ts
-    │   ├── main.tsx
-    │   └── style.css
-    ├── tailwind.config.js
     ├── tsconfig.json
-    └── vite.config.ts
-​```
-
-## Backend: FastAPI service
-
-- **Framework**: FastAPI
-- **Model storage**: `joblib`-serialized Random Forest pipeline (`backend/models/best_model.pkl`)
-- **Server**: Uvicorn
-
-### Prediction request schema
-
-`/predict` accepts a JSON body with exactly these five fields:
-
-```json
-{
-  "age": 75,
-  "sex": 1,
-  "education_years": 16,
-  "mmse": 27.0,
-  "ses": 2.0
-}
+    ├── vite.config.ts
+    ├── public/
+    │   ├── icons/                 # PWA 192x192 & 512x512 icons
+    │   ├── objects/               # 12 SVG naming objects
+    │   └── mmse-copying-figure.png
+    └── src/
+        ├── api.ts                 # Local offline inference & MMSE batch wrapper
+        ├── App.tsx
+        ├── main.tsx               # Registers vite-plugin-pwa service worker
+        ├── style.css              # Tailwind v4 + Light/Dark theme styles
+        ├── components/
+        │   ├── AssessmentDetails.tsx
+        │   ├── AssessmentModePicker.tsx
+        │   ├── HistoryPanel.tsx
+        │   ├── PredictionPieChart.tsx
+        │   ├── ReportPreviewModal.tsx
+        │   ├── ResultCard.tsx
+        │   └── mmse/
+        │       ├── MMSEAssessment.tsx
+        │       ├── MMSESummary.tsx
+        │       ├── Q11CanvasAssessment.tsx
+        │       ├── primitives.tsx
+        │       └── sections.tsx
+        ├── ml/
+        │   ├── alzheimersModel.js # Bundled 120-tree offline model
+        │   ├── predict.ts         # TypeScript wrapper & input clamping
+        │   └── predict.test.ts
+        └── mmse/
+            ├── offlineRules.ts    # Deterministic & fuzzy MMSE scorer
+            ├── pentagonScorer.ts  # Canvas & offline photo pentagon scorer
+            ├── reportPdf.ts       # Color & B&W HTML-to-PDF report builder
+            ├── history.ts         # localStorage assessment backup
+            ├── session.ts         # In-progress session persistence
+            └── *.test.ts          # Vitest unit tests
 ```
-
-### Example response
-
-```json
-{
-  "alzheimers_detected": true,
-  "detection_percentage": 82.35,
-  "predicted_class": "Demented",
-  "class_index": 2,
-  "probabilities": {
-    "Nondemented": 0.12,
-    "Converted": 0.23,
-    "Demented": 0.65
-  },
-  "rule_applied": false,
-  "rule_usage_percentage": 0.0
-}
-```
-
-`detection_percentage` combines Converted and Demented probabilities into one 0–100 number.
-
-### Running the backend locally
-
-1. Create and activate a virtual environment from `backend/`:
-
-```bash
-   python -m venv venv
-   source venv/bin/activate      # macOS / Linux
-   # .\venv\Scripts\Activate.ps1  # Windows PowerShell
-```
-
-2. Install dependencies:
-
-```bash
-   pip install -r requirements.txt
-```
-
-3. Confirm `backend/models/best_model.pkl` exists. If not, retrain it (see below).
-
-4. Start the server:
-
-```bash
-   uvicorn src.api:app --host 127.0.0.1 --port 8000
-```
-
-5. Send a POST request to `http://127.0.0.1:8000/predict` with the JSON body above.
 
 ---
 
-## Training the 5-feature model
-
-1. Download the dataset from `PremChaurasiya07/Alzheimer-prediction`.
-2. Place it at `backend/data/raw/Dataset.csv`.
-3. Run, from inside `backend/`:
+## Running Locally
 
 ```bash
-   python -m src.train_clean_clinical_model
-```
-
-4. This trains the classifier, prints metrics, and writes `backend/models/best_model.pkl`. The API picks up the new file on next start.
-
----
-
-## Frontend: React interface
-
-- **Framework**: React
-- **Styling**: Tailwind CSS
-- **Animations**: Framer Motion
-- **Build tool**: Vite + TypeScript
-
-A centered panel collects the five clinical inputs, a button triggers analysis, and a results panel shows the predicted class alongside a probability breakdown chart.
-
-### API configuration (VITE_API_URL)
-
-The frontend reads the backend URL from `VITE_API_URL`, defaulting to `http://127.0.0.1:8000` for local dev. To override, create `frontend/.env`:
-
-```env
-VITE_API_URL=https://your-backend-domain.com
-```
-
-### Running the frontend locally
-
-```bash
+cd frontend
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # production build, output in dist/
+npm run dev      # Start Vite dev server at http://localhost:5173/
+npm test         # Run Vitest unit tests
+npm run build    # Type-check, build production bundle, and generate dist/sw.js
 ```
 
 ---
 
-## End-to-end flow
+## End-to-End Flow
 
-1. User fills in the five clinical inputs.
-2. Frontend POSTs to `/predict`.
-3. Backend loads `best_model.pkl`, builds a DataFrame from the five features, and generates class probabilities.
-4. API returns predicted class, class index, and probability distribution.
-5. Frontend renders the result and a probability chart.
+1. Choose assessment mode (**Patient**, **Examiner**, or **Examiner + Patient**).
+2. Enter **Patient's Name** (optional, for the report) and the 9 clinical/demographic features.
+3. Complete the 11-section interactive MMSE (with optional on-device/online voice input and Q11 canvas drawing or offline photo scan).
+4. Run offline MMSE scoring (`Assess MMSE with AI` — executes 100% locally) to compute the `/ 30` MMSE score.
+5. Run **Analyze** to compute the calibrated Alzheimer's risk probability and tier (`Low` / `Moderate` / `High`), save the full record to **Offline History**, and preview/print **Color** or **B&W** PDF reports.
 
 ---
 
 ## Roadmap
 
-- **Version 1 (current)**: clinical screening tool on 5 structured features.
-- **Version 2**: SHAP explainability, MoCA scoring.
-- **Version 3**: MRI/imaging, multimodal input.
-- **Version 4**: production-grade healthcare AI platform.
+- **Version 1**: 5-feature clinical screening prototype with FastAPI backend.
+- **Version 2 (current)**: 100% offline installable PWA with 10-feature GBDT model, full 11-section MMSE, Q11 canvas + offline photo scanner, local history, and Color/B&W PDF reports.
+- **Version 3**: Multi-language MMSE packs and optional encrypted export/import.
 
 ---
 
 ## Notes and limitations
 
-This is a research/educational project, not a medical device. Predictions shouldn't inform clinical decisions without proper validation. The dataset is small (373 rows) and class-imbalanced, so results are a proof of concept rather than a clinically validated tool.
-
-The project does show a full pipeline from raw clinical data to a working model with an API and frontend — and catching the CDR leakage issue and fixing it properly is part of that story, not something to hide.
+This is a research/educational screening project, not a medical device. Predictions shouldn't inform clinical decisions without proper validation by a qualified healthcare professional.
