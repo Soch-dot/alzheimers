@@ -188,7 +188,7 @@ export function sectionResponseCounts(
     ).length,
     reading: state.reading.correct !== null ? 1 : 0,
     writing: nonEmpty(state.writing) ? 1 : 0,
-    copying: patient ? 1 : isCopyingFinalized(state.copying) ? 1 : 0,
+    copying: isCopyingFinalized(state.copying) ? 1 : 0,
   };
 
   const maxes: Record<SectionId, number> = {
@@ -251,27 +251,19 @@ export function getSectionStatus(
       );
       if (allResponded) return 'pending-examiner';
     }
-    if (id === 'copying') return 'pending-examiner';
   }
   return 'incomplete';
 }
 
 export type SectionStatus = 'incomplete' | 'pending-examiner' | 'complete';
 
-/**
- * Whether the user may navigate PAST this section right now (the shared Next /
- * Enter path). In Patient mode the examiner-gated sections stay navigable once
- * their patient input is complete (pending examiner verification), so the
- * patient is never permanently stuck. Examiner / Examiner + Patient keep the
- * strict semantics (a configured location / finalized Copying is required).
- */
 export function canNavigateSection(
   id: SectionId,
   state: MMSEState,
   mode: AssessmentMode,
   phase: MmsePhase
 ): boolean {
-  if (mode === 'patient' && (id === 'orientationPlace' || id === 'copying')) {
+  if (mode === 'patient' && id === 'orientationPlace') {
     return getSectionStatus(id, state, mode) !== 'incomplete';
   }
   return phase === 'collect'

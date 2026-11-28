@@ -2,7 +2,7 @@ import type { PredictionResponse } from '../api';
 import type { AssessmentMode } from './mode';
 import { isAssessmentMode } from './mode';
 import type { DetailsDraft } from './details';
-import { detailsValid, loadStoredDetails } from './details';
+import { detailsValid } from './details';
 import { MMSE_SECTIONS } from './config';
 import type { AIScore, CopyingState, ItemState, MMSEState, MmsePhase } from './state';
 
@@ -19,9 +19,8 @@ import type { AIScore, CopyingState, ItemState, MMSEState, MmsePhase } from './s
  * camera/upload images (previewData data URLs are stripped before every save and
  * never restored).
  */
-export const SESSION_VERSION = 1;
-export const SESSION_KEY = 'alzheimers_assessment_session_v1';
-export const LEGACY_DETAILS_KEY = 'alzheimers_assessment_details_v1';
+export const SESSION_VERSION = 2;
+export const SESSION_KEY = 'alzheimers_assessment_session_v2';
 
 export type AppPhase = 'mode' | 'details' | 'mmse' | 'form';
 
@@ -180,24 +179,24 @@ function isMMSEState(value: unknown): value is MMSEState {
 function isDetailsDraftShape(value: unknown): value is DetailsDraft {
   if (!isRecord(value)) return false;
   return (
-    typeof value.age === 'string' &&
-    (value.sex === '' || value.sex === 0 || value.sex === 1) &&
-    typeof value.education_years === 'string' &&
-    typeof value.ses === 'string'
+    typeof value.Age === 'string' &&
+    (value.EducationLevel === '' || typeof value.EducationLevel === 'number') &&
+    (value.FamilyHistoryAlzheimers === '' || value.FamilyHistoryAlzheimers === 0 || value.FamilyHistoryAlzheimers === 1) &&
+    typeof value.PhysicalActivity === 'string' &&
+    typeof value.SleepQuality === 'string' &&
+    typeof value.FunctionalAssessment === 'string' &&
+    typeof value.ADL === 'string' &&
+    (value.MemoryComplaints === '' || value.MemoryComplaints === 0 || value.MemoryComplaints === 1) &&
+    (value.BehavioralProblems === '' || value.BehavioralProblems === 0 || value.BehavioralProblems === 1)
   );
 }
 
 function isPredictionResponse(value: unknown): value is PredictionResponse {
   if (!isRecord(value)) return false;
   return (
-    typeof value.alzheimers_detected === 'boolean' &&
-    typeof value.detection_percentage === 'number' &&
-    typeof value.predicted_class === 'string' &&
-    typeof value.class_index === 'number' &&
-    isRecord(value.probabilities) &&
-    typeof value.probabilities.Nondemented === 'number' &&
-    typeof value.probabilities.Converted === 'number' &&
-    typeof value.probabilities.Demented === 'number'
+    typeof value.probability === 'number' &&
+    (value.prediction === 0 || value.prediction === 1) &&
+    (value.riskLevel === 'Low' || value.riskLevel === 'Moderate' || value.riskLevel === 'High')
   );
 }
 
@@ -305,30 +304,6 @@ export function loadSession(): AssessmentSession | null {
     // ignore
   }
 
-  // Legacy: the old single `alzheimers_assessment_details_v1` key migrates into
-  // the session structure once, then is removed.
-  try {
-    const legacy = loadStoredDetails();
-    if (legacy) {
-      localStorage.removeItem(LEGACY_DETAILS_KEY);
-      return {
-        version: SESSION_VERSION,
-        mode: legacy.mode,
-        details: {
-          age: legacy.age,
-          sex: legacy.sex,
-          education_years: legacy.education_years,
-          ses: legacy.ses,
-        },
-        appPhase: 'details',
-        mmse: null,
-        mmseScore: null,
-        result: null,
-      };
-    }
-  } catch {
-    // ignore
-  }
   return null;
 }
 
@@ -349,7 +324,6 @@ export function saveSession(session: AssessmentSession): void {
 export function clearSession(): void {
   try {
     localStorage.removeItem(SESSION_KEY);
-    localStorage.removeItem(LEGACY_DETAILS_KEY);
   } catch {
     // ignore
   }

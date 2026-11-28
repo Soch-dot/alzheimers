@@ -54,7 +54,7 @@ export interface PlaceItemConfig {
  */
 export const PLACE_ITEMS: PlaceItemConfig[] = [
   { key: 'state', label: 'State', prompt: 'What state are we in?' },
-  { key: 'county', label: 'County / District', prompt: 'What county or district are we in?' },
+  { key: 'county', label: 'Division / District', prompt: 'What division or district are we in?' },
   { key: 'town', label: 'Town / City', prompt: 'What town or city are we in?' },
   { key: 'building', label: 'Hospital / Building', prompt: 'What hospital or building are we in?' },
   { key: 'floor', label: 'Floor', prompt: 'What floor are we on?' },
@@ -67,10 +67,10 @@ export const PLACE_ITEMS: PlaceItemConfig[] = [
  * shows these values.
  */
 export const LOCATION_FIELDS: { key: PlaceKey; label: string; placeholder: string }[] = [
-  { key: 'state', label: 'State', placeholder: 'e.g. California' },
-  { key: 'county', label: 'County / District', placeholder: 'e.g. Los Angeles County' },
-  { key: 'town', label: 'Town / City', placeholder: 'e.g. San Francisco' },
-  { key: 'building', label: 'Hospital / Building', placeholder: 'e.g. General Hospital' },
+  { key: 'state', label: 'State', placeholder: 'e.g. Maharashtra' },
+  { key: 'county', label: 'Division / District', placeholder: 'e.g. Mumbai Division' },
+  { key: 'town', label: 'Town / City', placeholder: 'e.g. Mumbai' },
+  { key: 'building', label: 'Hospital / Building', placeholder: 'e.g. KEM Hospital' },
   { key: 'floor', label: 'Floor', placeholder: 'e.g. 2' },
 ];
 

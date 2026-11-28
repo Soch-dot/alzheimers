@@ -12,15 +12,18 @@ import {
   AssessmentDetails,
   AssessmentModePicker,
   MMSEAssessment,
+  HistoryPanel,
 } from './components';
 import { AssessmentModeContext } from './mmse/mode';
 import type { AssessmentMode } from './mmse/mode';
 import { DEFAULT_ASSESSMENT_MODE } from './mmse/mode';
 import { MMSE_SECTIONS } from './mmse/config';
 import {
+  DETAILS_FIELDS,
   EMPTY_DETAILS,
   detailsToPatientInput,
   detailsValid,
+  formatDetailValue,
   sanitizeNumericInput,
   type DetailsDraft,
 } from './mmse/details';
@@ -33,32 +36,55 @@ import {
   type AppPhase,
   type MmseSessionPart,
 } from './mmse/session';
+import {
+  clearHistory,
+  deleteHistoryEntry,
+  loadHistory,
+  saveHistoryEntry,
+  type AssessmentHistoryEntry,
+} from './mmse/history';
 
 const SUMMARY_STEP = MMSE_SECTIONS.length + 1;
+const THEME_KEY = 'cogniguard_theme_v1';
+
+type ThemeMode = 'dark' | 'light';
+
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore
+  }
+  return 'dark';
+}
 
 function App() {
-  // ------------------ Assessment Mode (first step, persisted) -------------
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [mode, setMode] = useState<AssessmentMode>(DEFAULT_ASSESSMENT_MODE);
-
-  // ------------------ Assessment Details (string-based, persisted) --------
   const [details, setDetails] = useState<DetailsDraft>(EMPTY_DETAILS);
-
   const [phase, setPhase] = useState<AppPhase>('mode');
   const [mmseScore, setMmseScore] = useState<number | null>(null);
   const [result, setResult] = useState<PredictionResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // In-progress MMSE position (step / collect-assess phase / full response
-  // state). Set by MMSEAssessment via onSessionStateChange.
   const [mmse, setMmse] = useState<MmseSessionPart | null>(null);
   const [restored, setRestored] = useState(false);
 
-  // THE single authoritative startup restore. Reads the versioned session and
-  // restores the exact logical location (mode, details, phase, MMSE step,
-  // score, prediction). A single effect makes the one startup decision so no
-  // other effect can fight it. `restored` gates the save effect until the
-  // restore has landed (avoids immediately overwriting the restored session).
+  const [history, setHistory] = useState<AssessmentHistoryEntry[]>(() => loadHistory());
+  const [showHistory, setShowHistory] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+
   useEffect(() => {
     const session = loadSession();
     if (session) {
@@ -70,24 +96,16 @@ function App() {
       setMmse(session.mmse);
     }
     setRestored(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Persist the whole session whenever meaningful state changes. Debounced so
-  // text-entry churn (details + MMSE responses) does not write on every
-  // keystroke; a refresh still restores the latest meaningful state.
-  // A completely empty session (fresh start / after full "Restart Assessment")
-  // is NOT re-written, so the cleared key stays gone.
   const isEmptySession =
     phase === 'mode' &&
     mode === DEFAULT_ASSESSMENT_MODE &&
-    details.age === '' &&
-    details.sex === '' &&
-    details.education_years === '' &&
-    details.ses === '' &&
+    Object.values(details).every((v) => v === '') &&
     mmse === null &&
     mmseScore === null &&
     result === null;
+
   useEffect(() => {
     if (!restored || isEmptySession) return;
     const timer = window.setTimeout(() => {
@@ -108,15 +126,25 @@ function App() {
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
-    const isNumeric = name === 'age' || name === 'education_years' || name === 'ses';
-    const next =
-      isNumeric && e.target instanceof HTMLInputElement
-        ? sanitizeNumericInput(value)
-        : value;
-    setDetails((prev) => ({
-      ...prev,
-      [name]: isNumeric ? next : next === '' ? '' : Number(next),
-    }));
+    if (name === 'PatientName') {
+      setDetails((prev) => ({ ...prev, PatientName: value }));
+      return;
+    }
+    const fieldCfg = DETAILS_FIELDS.find((f) => f.name === name);
+    if (!fieldCfg) return;
+
+    if (fieldCfg.type === 'number') {
+      const next =
+        e.target instanceof HTMLInputElement
+          ? sanitizeNumericInput(value, Boolean(fieldCfg.allowDecimal))
+          : value;
+      setDetails((prev) => ({ ...prev, [name]: next }));
+    } else {
+      setDetails((prev) => ({
+        ...prev,
+        [name]: value === '' ? '' : Number(value),
+      }));
+    }
   };
 
   const handleMmseComplete = (score: number) => {
@@ -125,22 +153,17 @@ function App() {
   };
 
   const handleMmseStateChange = useCallback(
-    (step: number, phase: MmsePhase, state: MMSEState) => {
-      setMmse({ step, phase, state });
+    (step: number, nextPhase: MmsePhase, state: MMSEState) => {
+      setMmse({ step, phase: nextPhase, state });
     },
     []
   );
 
-  // "Re-take MMSE": clear ONLY the MMSE part (responses, AI results, score) —
-  // PRESERVE the selected mode and assessment details — and return to the MMSE
-  // intro. This must NOT return to Assessment Mode and must NOT erase the whole
-  // session. (Separate from "Restart Assessment": do not conflate the two.)
   const handleRetake = () => {
     setMmse(null);
     setMmseScore(null);
     setResult(null);
     setPhase('mmse');
-    // Flush immediately so an instant refresh also lands on the fresh MMSE intro.
     saveSession({
       version: SESSION_VERSION,
       mode,
@@ -152,10 +175,6 @@ function App() {
     });
   };
 
-  // "Hand off to examiner" (Patient mode, pending-examiner sections): switch the
-  // session to Examiner mode WITHOUT losing any collected patient responses, so
-  // the examiner can configure the location, run the AI batch, upload the Q11
-  // photo, and finalize the score. Persist immediately (like re-take).
   const handleHandoffToExaminer = () => {
     setMode('examiner');
     saveSession({
@@ -169,11 +188,6 @@ function App() {
     });
   };
 
-  // THE single authoritative full-reset: wipe the ENTIRE persisted session and
-  // every piece of application state, then return to the FIRST step
-  // (Assessment Mode). Every "Restart Assessment" control reuses this function
-  // so restart always means restart. A subsequent refresh stays on Assessment
-  // Mode because the cleared session key is never re-written (isEmptySession).
   const handleRestartAssessment = () => {
     clearSession();
     setMode(DEFAULT_ASSESSMENT_MODE);
@@ -185,9 +199,6 @@ function App() {
     setError(null);
   };
 
-  // "Back" from the Analysis form: return to the MMSE Summary WITHOUT clearing
-  // anything. The MMSE part is pinned to the summary step so the score and all
-  // responses are still shown (phase stays 'mmse'; mmseScore/result untouched).
   const handleBackToSummary = () => {
     setMmse((prev) => (prev ? { ...prev, step: SUMMARY_STEP } : prev));
     setPhase('mmse');
@@ -199,7 +210,7 @@ function App() {
       return;
     }
     if (!detailsValid(details)) {
-      setError('Please complete the assessment details correctly.');
+      setError('Please complete all clinical assessment details correctly.');
       return;
     }
 
@@ -208,16 +219,19 @@ function App() {
     setResult(null);
 
     try {
-      // Convert validated strings to numbers ONLY for the final /predict
-      // request. /predict contract is unchanged (numbers only).
       const payload = detailsToPatientInput(details, mmseScore);
       const prediction = await predictAlzheimers(payload);
       setResult(prediction);
-    } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-          'Failed to get prediction. Make sure the backend is running on http://127.0.0.1:8000'
+      const updated = saveHistoryEntry(
+        mmseScore,
+        payload,
+        prediction,
+        details,
+        mmse?.state ?? null
       );
+      setHistory(updated);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Offline inference failed.');
     } finally {
       setLoading(false);
     }
@@ -225,7 +239,7 @@ function App() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    handleAnalyze();
+    void handleAnalyze();
   };
 
   const detailsValidState = detailsValid(details);
@@ -233,6 +247,88 @@ function App() {
   return (
     <AssessmentModeContext.Provider value={mode}>
       <Layout compactHero={phase === 'form'}>
+        {/* Top-right controls: Theme toggle + Hamburger menu (phone < md) / History Side Panel button (md+) */}
+        <div className="fixed top-3 right-3 sm:top-4 sm:right-4 z-30 flex items-center gap-2">
+          {/* Light / Dark Theme Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            className="inline-flex items-center gap-1.5 px-3 py-2.5 md:py-2 rounded-xl text-xs font-semibold border border-white/15 bg-black/60 backdrop-blur-xl text-gray-200 hover:bg-white/10 shadow-lg transition-all"
+          >
+            {theme === 'dark' ? (
+              <svg className="w-4 h-4 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+            ) : (
+              <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+              </svg>
+            )}
+            <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
+
+          {/* Mobile Hamburger Button */}
+          <button
+            type="button"
+            onClick={() => setShowHistory(true)}
+            aria-label="Open offline history menu"
+            className="md:hidden inline-flex items-center gap-2 px-3 py-2.5 rounded-xl border border-white/15 bg-black/70 backdrop-blur-xl text-gray-200 hover:bg-white/10 shadow-lg transition-all"
+          >
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            {history.length > 0 && (
+              <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-blue-500/25 text-blue-300 border border-blue-400/30">
+                {history.length}
+              </span>
+            )}
+          </button>
+
+          {/* Tablet / Laptop / PC Side Panel Button */}
+          <button
+            type="button"
+            onClick={() => setShowHistory(true)}
+            className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border border-white/15 bg-black/60 backdrop-blur-xl text-gray-200 hover:bg-white/10 hover:border-white/25 shadow-lg transition-all"
+          >
+            <svg
+              className="w-4 h-4 text-blue-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+            <span>Offline History</span>
+            <span className="px-2 py-0.5 rounded-full text-[11px] bg-white/10 text-gray-300">
+              {history.length}
+            </span>
+          </button>
+        </div>
+
+        <HistoryPanel
+          open={showHistory}
+          entries={history}
+          onDelete={(id) => setHistory(deleteHistoryEntry(id))}
+          onClear={() => {
+            clearHistory();
+            setHistory([]);
+          }}
+          onClose={() => setShowHistory(false)}
+        />
+
         <AnimatePresence>
           {error && (
             <ErrorMessage
@@ -242,15 +338,8 @@ function App() {
           )}
         </AnimatePresence>
 
-        {/* ----------- FIXED PERFECT CENTERED LAYOUT ----------- */}
-
-        {/* Assessment flow phases (Mode / Details / MMSE): single centered column,
-            no side placeholder panels. The questionnaire owns the viewport. */}
         {phase === 'mode' || phase === 'details' || phase === 'mmse' ? (
           phase === 'mmse' ? (
-            /* MMSE: full-bleed local wrapper. The assessment shell spans almost the
-               whole viewport with small consistent gutters; the question content is
-               centered inside MMSEAssessment itself (readable width). */
             <div className="flex justify-center mt-4 lg:-mx-[max(0px,calc(50vw-600px))] lg:px-4">
               <div className="w-full">
                 <MMSEAssessment
@@ -267,9 +356,7 @@ function App() {
               </div>
             </div>
           ) : (
-            /* Mode / Details: restored centered presentation — controlled width,
-               normal surrounding margins, not stretched. */
-            <div className="w-full flex justify-center mt-4 px-6">
+            <div className="w-full flex justify-center mt-2 sm:mt-4 px-0 sm:px-4">
               <div className="w-full max-w-[860px]">
                 {phase === 'mode' ? (
                   <AssessmentModePicker
@@ -281,8 +368,9 @@ function App() {
                   <AssessmentDetails
                     formData={details}
                     onChange={handleDetailsChange}
-                    onBack={() => setPhase('mode')}
-                    onContinue={() => setPhase('mmse')}
+                    onBack={() => setPhase(mmseScore !== null ? 'form' : 'mode')}
+                    onContinue={() => setPhase(mmseScore !== null ? 'form' : 'mmse')}
+                    hasCompletedMmse={mmseScore !== null}
                     onRestart={handleRestartAssessment}
                   />
                 )}
@@ -290,45 +378,45 @@ function App() {
             </div>
           )
         ) : (
-          /* Analysis phase: form (left) + result (right) composition. Local full-bleed
-             so the analysis row can exceed the global max-w-7xl while staying centered.
-             Auto width + negative margins expand past the Layout padding to the
-             viewport; the inner max caps at 1400px (or viewport minus a safe margin). */
-          <div className="flex justify-center mt-10 lg:-mt-11 lg:-mx-[max(0px,calc(50vw-600px))] lg:px-10">
-            <div className="w-full max-w-[min(1400px,calc(100vw-2.5rem))] grid grid-cols-1 xl:grid-cols-[minmax(460px,520px)_minmax(0,1fr)] gap-12 items-start">
-
-              {/* Left: analysis form */}
+          <div className="flex justify-center mt-4 lg:-mt-8 lg:-mx-[max(0px,calc(50vw-600px))] lg:px-10">
+            <div className="w-full max-w-[1400px] grid grid-cols-1 xl:grid-cols-[minmax(460px,520px)_minmax(0,1fr)] gap-6 xl:gap-12 items-start">
               <div className="w-full min-w-0">
                 <FormPanel onSubmit={handleSubmit}>
-                  {/* Navigation row (above the MMSE Score card) */}
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={handleBackToSummary}
-                      className="text-sm text-gray-400 hover:text-white transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-white/10 bg-white/5 text-gray-200 hover:bg-white/10 hover:border-white/20 hover:text-white transition-all duration-200"
                     >
                       ← Back
                     </button>
                     <button
                       type="button"
                       onClick={handleRetake}
-                      className="text-sm text-gray-400 hover:text-white transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white transition-all duration-200"
                     >
                       Re-take MMSE
                     </button>
                     <button
                       type="button"
                       onClick={handleRestartAssessment}
-                      className="text-sm text-gray-500 hover:text-rose-300 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-200 transition-all duration-200"
                     >
                       Restart Assessment
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRestartAssessment}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-all duration-200"
+                    >
+                      + New Patient
                     </button>
                   </div>
 
                   <div className="rounded-xl border border-white/10 bg-white/5 p-4 mb-7 flex items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-semibold text-gray-400 uppercase tracking-[0.08em]">
-                        MMSE Score
+                        MMSE Score (Auto-Populated)
                       </p>
                       <p className="text-lg font-semibold text-white mt-0.5">
                         {mmseScore} / 30
@@ -337,34 +425,39 @@ function App() {
                   </div>
 
                   <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 mb-7">
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-[0.08em] mb-3">
-                      Assessment Details
-                    </p>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <p className="text-xs font-semibold text-gray-400 uppercase tracking-[0.08em]">
+                        Clinical &amp; Demographic Features
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setPhase('details')}
+                        className="text-xs text-blue-400 hover:text-blue-300 transition-colors"
+                      >
+                        Edit
+                      </button>
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-gray-400">Age</span>
-                        <span className="text-sm font-semibold text-white">{details.age}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-gray-400">Sex</span>
-                        <span className="text-sm font-semibold text-white">
-                          {details.sex === 1 ? 'Male' : details.sex === 0 ? 'Female' : '—'}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-gray-400">Education</span>
-                        <span className="text-sm font-semibold text-white">
-                          {details.education_years} years
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm text-gray-400">SES</span>
-                        <span className="text-sm font-semibold text-white">{details.ses}</span>
-                      </div>
+                      {details.PatientName?.trim() && (
+                        <div className="flex items-center justify-between gap-3 md:col-span-2 pb-1 border-b border-white/10">
+                          <span className="text-xs text-gray-400">Patient&apos;s Name</span>
+                          <span className="text-xs font-semibold text-white">
+                            {details.PatientName.trim()}
+                          </span>
+                        </div>
+                      )}
+                      {DETAILS_FIELDS.map((f) => (
+                        <div key={f.name} className="flex items-center justify-between gap-3">
+                          <span className="text-xs text-gray-400">{f.label}</span>
+                          <span className="text-xs font-semibold text-white">
+                            {formatDetailValue(f.name, details)}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
-                  <div className="pt-10 border-t border-white/10">
+                  <div className="pt-8 border-t border-white/10">
                     <AnalyzeButton
                       onClick={handleAnalyze}
                       loading={loading}
@@ -374,7 +467,6 @@ function App() {
                 </FormPanel>
               </div>
 
-              {/* Right: Results */}
               <div className="w-full min-w-0 xl:sticky xl:top-10 xl:h-fit">
                 {loading ? (
                   <motion.div
@@ -386,12 +478,16 @@ function App() {
                     <div className="inline-block w-16 h-16 border-4 border-white/20 border-t-blue-400 rounded-full animate-spin" />
                   </motion.div>
                 ) : result ? (
-                  <ResultCard result={result} />
+                  <ResultCard
+                    result={result}
+                    details={details}
+                    mmseScore={mmseScore ?? 0}
+                    mmseState={mmse?.state ?? null}
+                  />
                 ) : (
                   <EmptyState onAnalyze={handleAnalyze} loading={loading} />
                 )}
               </div>
-
             </div>
           </div>
         )}

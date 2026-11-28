@@ -10,6 +10,7 @@ interface InputFieldProps {
   min?: number;
   max?: number;
   step?: number;
+  allowDecimal?: boolean;
   required?: boolean;
   hint?: string;
   error?: string | null;
@@ -24,6 +25,7 @@ export const InputField: React.FC<InputFieldProps> = ({
   min,
   max,
   step,
+  allowDecimal = false,
   required = false,
   hint,
   error,
@@ -41,7 +43,7 @@ export const InputField: React.FC<InputFieldProps> = ({
       <div className="relative">
         <input
           type="text"
-          inputMode={type === 'number' ? 'numeric' : undefined}
+          inputMode={type === 'number' ? (allowDecimal ? 'decimal' : 'numeric') : undefined}
           name={name}
           value={value}
           onChange={onChange}

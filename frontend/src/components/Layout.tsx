@@ -17,15 +17,15 @@ export const Layout: React.FC<LayoutProps> = ({ children, compactHero = false })
       {/* Subtle grid pattern */}
       <div className="fixed inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:32px_32px] -z-10 opacity-20" />
       
-      <div className="relative max-w-7xl mx-auto px-5 sm:px-6 lg:px-10 pt-10 pb-5 md:pt-14 md:pb-5">
+      <div className="relative max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-10 pt-6 pb-6 md:pt-12 md:pb-8">
         {/* Header with refined typography */}
         <motion.div
           initial={{ opacity: 0, y: -40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-10 md:mb-14 text-center"
+          className="mb-6 md:mb-12 text-center"
         >
-          <h1 className={`${compactHero ? 'text-3xl md:text-4xl lg:text-5xl mb-3' : 'text-4xl md:text-5xl lg:text-6xl mb-5'} font-semibold text-white tracking-[-0.02em] leading-[1.1]`}>
+          <h1 className={`${compactHero ? 'text-2xl sm:text-3xl md:text-4xl lg:text-5xl mb-2' : 'text-3xl sm:text-4xl md:text-5xl lg:text-6xl mb-4'} mt-10 font-semibold text-white tracking-[-0.02em] leading-[1.1]`}>
             Alzheimer's Risk
             <br />
             <span className="bg-gradient-to-r from-white via-blue-100 to-white bg-clip-text text-transparent">
@@ -40,16 +40,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, compactHero = false })
           >
             Clinical data analysis using machine learning
           </motion.p>
-          <motion.div
-            initial={{ opacity: 0, scaleX: 0 }}
-            animate={{ opacity: 1, scaleX: 1 }}
-            transition={{ delay: 0.4, duration: 0.6 }}
-            className="flex items-center justify-center gap-3"
-          >
-            <div className="h-px w-20 bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-            <div className="w-1.5 h-1.5 rounded-full bg-blue-400/60" />
-            <div className="h-px w-20 bg-gradient-to-l from-transparent via-white/20 to-transparent" />
-          </motion.div>
         </motion.div>
 
         {children}

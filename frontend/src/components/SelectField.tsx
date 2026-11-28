@@ -55,6 +55,11 @@ export const SelectField: React.FC<SelectFieldProps> = ({
             paddingRight: '3rem',
           }}
         >
+          {value === '' && (
+            <option value="" disabled className="bg-gray-900 text-gray-400">
+              Select…
+            </option>
+          )}
           {options.map((option) => (
             <option key={option.value} value={option.value} className="bg-gray-900 text-white">
               {option.label}

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { ItemState, MmsePhase, ScoreMark } from '../../mmse/state';
 import { effectiveCorrect } from '../../mmse/state';
@@ -12,7 +12,7 @@ interface GlassCardProps {
 export const GlassCard: React.FC<GlassCardProps> = ({ children, className = '' }) => {
   return (
     <div
-      className={`relative bg-black/40 backdrop-blur-2xl rounded-[2rem] shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-white/10 p-6 md:p-8 overflow-hidden ${className}`}
+      className={`relative bg-black/40 backdrop-blur-2xl rounded-2xl sm:rounded-[2rem] shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-white/10 p-4 sm:p-6 md:p-8 overflow-hidden ${className}`}
     >
       <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-black/20 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-t from-blue-500/5 via-transparent to-transparent pointer-events-none" />
@@ -163,6 +163,7 @@ type SpeechRecognitionLike = {
   interimResults: boolean;
   maxAlternatives: number;
   continuous: boolean;
+  processLocally?: boolean;
   start: () => void;
   stop: () => void;
   onresult: ((event: any) => void) | null;
@@ -171,16 +172,62 @@ type SpeechRecognitionLike = {
 };
 
 export function useSpeechRecognition(onFinalTranscript: (text: string) => void) {
-  const [supported] = useState<boolean>(() => {
+  const [supported, setSupported] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
+    if (!window.isSecureContext) return false;
     const w = window as any;
-    return !!(w.SpeechRecognition || w.webkitSpeechRecognition);
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    return !!Ctor;
   });
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const cbRef = useRef(onFinalTranscript);
   cbRef.current = onFinalTranscript;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.isSecureContext) {
+      setSupported(false);
+      return;
+    }
+    const w = window as any;
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Ctor) {
+      setSupported(false);
+      return;
+    }
+
+    const checkAvailability = async () => {
+      // When online, standard browser SpeechRecognition works on mobile & desktop
+      if (navigator.onLine) {
+        setSupported(true);
+        return;
+      }
+      // When offline, only show if on-device speech recognition is available
+      if (typeof Ctor.available === 'function') {
+        try {
+          const status = await Ctor.available({ langs: ['en-US'], processLocally: true });
+          setSupported(
+            status === 'available' || status === 'downloadable' || status === 'downloading'
+          );
+          return;
+        } catch {
+          // ignore
+        }
+      }
+      setSupported(false);
+    };
+
+    void checkAvailability();
+    const onStatusChange = () => void checkAvailability();
+    window.addEventListener('online', onStatusChange);
+    window.addEventListener('offline', onStatusChange);
+    return () => {
+      window.removeEventListener('online', onStatusChange);
+      window.removeEventListener('offline', onStatusChange);
+    };
+  }, []);
 
   const stop = useCallback(() => {
     recognitionRef.current?.stop?.();
@@ -190,17 +237,21 @@ export function useSpeechRecognition(onFinalTranscript: (text: string) => void) 
   const start = useCallback(() => {
     const w = window as any;
     const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Ctor) {
-      setError('Speech input is not supported in this browser.');
+    if (!Ctor || !window.isSecureContext) {
+      setSupported(false);
       return;
     }
     setError(null);
     try {
       const rec: SpeechRecognitionLike = new Ctor();
-      rec.lang = 'en-US';
+      rec.lang = navigator.language || 'en-US';
       rec.interimResults = false;
       rec.maxAlternatives = 1;
       rec.continuous = false;
+      // Only force local/on-device mode when offline so online mobile speech works normally
+      if (!navigator.onLine && 'processLocally' in rec) {
+        rec.processLocally = true;
+      }
       rec.onresult = (event: any) => {
         const transcript = event?.results?.[0]?.[0]?.transcript ?? '';
         if (transcript) cbRef.current(transcript);
@@ -208,13 +259,31 @@ export function useSpeechRecognition(onFinalTranscript: (text: string) => void) 
       rec.onend = () => setListening(false);
       rec.onerror = (e: any) => {
         setListening(false);
-        setError(e?.error ? `Speech input failed: ${e.error}` : 'Speech input failed.');
+        const code = e?.error;
+        if (code === 'no-speech' || code === 'aborted') return;
+        if (code === 'not-allowed') {
+          setError('Microphone permission denied — allow mic access in browser settings.');
+          return;
+        }
+        if (
+          !navigator.onLine &&
+          (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported')
+        ) {
+          setSupported(false);
+          setError(null);
+          return;
+        }
+        if (code === 'network') {
+          setError('Speech service unavailable offline on this device — please type the response.');
+          return;
+        }
+        setError(code ? `Speech input failed: ${code}` : 'Speech input failed.');
       };
       recognitionRef.current = rec;
       rec.start();
       setListening(true);
     } catch {
-      setError('Could not start speech recognition.');
+      setSupported(false);
       setListening(false);
     }
   }, []);
@@ -574,11 +643,6 @@ export const AIScoredResponse: React.FC<AIScoredResponseProps> = ({
         multiline={multiline}
         rightSlot={speech && speechSupported && !multiline ? micButton : undefined}
       />
-      {speech && !multiline && !speechSupported && (
-        <p className="text-[13px] text-gray-500 mt-1.5">
-          Speech input not supported in this browser — type the response instead.
-        </p>
-      )}
       {listening && (
         <p className="text-[13px] text-blue-300/80 mt-1.5">Listening… ask the patient to speak now.</p>
       )}

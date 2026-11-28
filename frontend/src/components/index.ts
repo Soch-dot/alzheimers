@@ -1,6 +1,5 @@
 export { InputField } from './InputField';
 export { SelectField } from './SelectField';
-export { LoadingSpinner } from './LoadingSpinner';
 export { ErrorMessage } from './ErrorMessage';
 export { AnalyzeButton } from './AnalyzeButton';
 export { FormPanel } from './FormPanel';
@@ -12,3 +11,4 @@ export { AssessmentDetails } from './AssessmentDetails';
 export { AssessmentModePicker } from './AssessmentModePicker';
 export { MMSEAssessment } from './mmse/MMSEAssessment';
 export { MMSESummary } from './mmse/MMSESummary';
+export { HistoryPanel } from './HistoryPanel';
