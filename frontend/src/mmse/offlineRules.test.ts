@@ -65,4 +65,18 @@ describe('offlineRules', () => {
     expect(evaluateWriting('sentence', 'The sun shines brightly today.')?.correct).toBe(true);
     expect(evaluateWriting('sentence', 'hello')?.correct).toBe(false);
   });
+
+  it('scores Indian-language recall equivalents and Monsoon season', () => {
+    const monsoonDate = new Date(2026, 6, 15, 12, 0, 0); // July 15, 2026
+    expect(evaluateOrientationTime('season', 'Monsoon', monsoonDate)?.correct).toBe(true);
+
+    const batch = evaluateMmseBatchOffline({
+      'registration.1': { question: 'Object 1', response: 'सेब', expected: 'Apple' },
+      'registration.2': { question: 'Object 2', response: 'mez', expected: 'Table' },
+      'delayed_recall.3': { question: 'Object 3', response: 'sikka', expected: 'Penny' },
+    });
+    expect(batch.items['registration.1'].correct).toBe(true);
+    expect(batch.items['registration.2'].correct).toBe(true);
+    expect(batch.items['delayed_recall.3'].correct).toBe(true);
+  });
 });

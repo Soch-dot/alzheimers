@@ -14,8 +14,9 @@ export default defineConfig(({ mode }) => ({
       workbox:
         mode === 'production'
           ? {
-              globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+              globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webmanifest}'],
               maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+              navigateFallback: '/index.html',
             }
           : {
               globPatterns: [],
@@ -25,7 +26,8 @@ export default defineConfig(({ mode }) => ({
         short_name: 'CogniGuard',
         description:
           '100% offline Alzheimer’s risk prediction and MMSE cognitive screening PWA.',
-        start_url: '/',
+        start_url: '/app',
+        scope: '/',
         display: 'standalone',
         theme_color: '#030712',
         background_color: '#030712',

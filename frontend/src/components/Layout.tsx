@@ -1,48 +1,57 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { useI18n } from '../i18n';
 
 interface LayoutProps {
   children: React.ReactNode;
   compactHero?: boolean;
+  topActions?: React.ReactNode;
+  sidebar?: React.ReactNode;
+  sidebarExpanded?: boolean;
+  onLogoClick?: () => void;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ children, compactHero = false }) => {
+export const Layout: React.FC<LayoutProps> = ({
+  children,
+  topActions,
+  sidebar,
+  sidebarExpanded = false,
+  onLogoClick,
+}) => {
+  const { t } = useI18n();
   return (
-    <div className="min-h-screen relative overflow-hidden bg-gradient-to-br from-gray-950 via-black to-gray-900">
-      {/* Dark gradient layers for depth */}
-      <div className="fixed inset-0 bg-gradient-to-br from-gray-950/90 via-black to-gray-900/90 -z-10" />
-      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-blue-900/20 via-transparent to-transparent -z-10" />
-      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_var(--tw-gradient-stops))] from-purple-900/10 via-transparent to-transparent -z-10" />
-      
-      {/* Subtle grid pattern */}
-      <div className="fixed inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:32px_32px] -z-10 opacity-20" />
-      
-      <div className="relative max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-10 pt-6 pb-6 md:pt-12 md:pb-8">
-        {/* Header with refined typography */}
-        <motion.div
-          initial={{ opacity: 0, y: -40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-6 md:mb-12 text-center"
-        >
-          <h1 className={`${compactHero ? 'text-2xl sm:text-3xl md:text-4xl lg:text-5xl mb-2' : 'text-3xl sm:text-4xl md:text-5xl lg:text-6xl mb-4'} mt-10 font-semibold text-white tracking-[-0.02em] leading-[1.1]`}>
-            Alzheimer's Risk
-            <br />
-            <span className="bg-gradient-to-r from-white via-blue-100 to-white bg-clip-text text-transparent">
-              Assessment
-            </span>
-          </h1>
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.6 }}
-            className={`${compactHero ? 'mb-4' : 'mb-8'} text-base md:text-lg text-gray-400 font-light tracking-wide`}
-          >
-            Clinical data analysis using machine learning
-          </motion.p>
-        </motion.div>
+    <div className="h-dvh w-full flex overflow-hidden cg-page">
+      {sidebar}
 
-        {children}
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        <header className="shrink-0 border-b border-current/10">
+          <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onLogoClick}
+              title="Go to Home"
+              className={`${sidebarExpanded ? 'md:hidden ' : ''}flex items-center gap-2 min-w-0 text-left group`}
+            >
+              <img
+                src="/icons/icon-192x192.png"
+                alt="CogniGuard logo"
+                className="w-7 h-7 rounded-lg shrink-0 object-contain"
+              />
+              <span className="text-sm sm:text-base font-extrabold tracking-tight truncate group-hover:underline">
+                {t('app.title')}
+              </span>
+            </button>
+
+            {topActions && (
+              <div className="flex items-center gap-1.5 shrink-0 ml-auto">{topActions}</div>
+            )}
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="max-w-5xl mx-auto px-3 sm:px-6 py-2.5 sm:py-4 pb-20 md:pb-6">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

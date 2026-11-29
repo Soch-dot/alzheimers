@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { CopyingState } from '../../mmse/state';
+import { useAssessmentMode } from '../../mmse/mode';
+import { useI18n } from '../../i18n';
 import {
   scoreDrawingImageOffline,
   scoreIntersectingPentagons,
@@ -22,6 +24,10 @@ export const Q11CanvasAssessment: React.FC<Q11CanvasAssessmentProps> = ({
   copying,
   updateCopying,
 }) => {
+  const mode = useAssessmentMode();
+  const { t } = useI18n();
+  const isPatientOnly = mode === 'patient';
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const [strokes, setStrokes] = useState<Point[][]>([]);
@@ -213,14 +219,16 @@ export const Q11CanvasAssessment: React.FC<Q11CanvasAssessmentProps> = ({
           Draw intersecting pentagons below (touch, stylus, or mouse)
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => uploadInputRef.current?.click()}
-            disabled={scanningPhoto}
-            className={ghostButtonClass}
-          >
-            {scanningPhoto ? 'Scanning…' : 'Upload Photo'}
-          </button>
+          {!isPatientOnly && (
+            <button
+              type="button"
+              onClick={() => uploadInputRef.current?.click()}
+              disabled={scanningPhoto}
+              className={ghostButtonClass}
+            >
+              {scanningPhoto ? 'Scanning…' : '📷 Camera / Photo'}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleUndo}
@@ -238,13 +246,16 @@ export const Q11CanvasAssessment: React.FC<Q11CanvasAssessmentProps> = ({
             Clear
           </button>
         </div>
-        <input
-          ref={uploadInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => void handlePhotoUpload(e.target.files?.[0] ?? null)}
-        />
+        {!isPatientOnly && (
+          <input
+            ref={uploadInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => void handlePhotoUpload(e.target.files?.[0] ?? null)}
+          />
+        )}
       </div>
 
       {uploadedPreview ? (
@@ -272,7 +283,7 @@ export const Q11CanvasAssessment: React.FC<Q11CanvasAssessmentProps> = ({
         </div>
       )}
 
-      {!ai && (
+      {!isPatientOnly && !ai && (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <button
             type="button"
@@ -292,7 +303,7 @@ export const Q11CanvasAssessment: React.FC<Q11CanvasAssessmentProps> = ({
                     : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10'
                 }`}
               >
-                Pass (1)
+                {t('mmse.pass')}
               </button>
               <button
                 type="button"
@@ -303,14 +314,21 @@ export const Q11CanvasAssessment: React.FC<Q11CanvasAssessmentProps> = ({
                     : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10'
                 }`}
               >
-                Fail (0)
+                {t('mmse.fail')}
               </button>
             </div>
           )}
         </div>
       )}
 
-      {ai && (
+      {isPatientOnly && ai && (
+        <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 flex items-center gap-2 text-sm text-emerald-200">
+          <span>✓</span>
+          <span>Drawing recorded</span>
+        </div>
+      )}
+
+      {!isPatientOnly && ai && (
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span

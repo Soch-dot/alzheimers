@@ -9,11 +9,20 @@ import {
   ResultCard,
   ErrorMessage,
   EmptyState,
-  AssessmentDetails,
+  AssessmentWizard,
   AssessmentModePicker,
   MMSEAssessment,
   HistoryPanel,
+  AccessibilityBar,
+  BottomNav,
+  SidebarNav,
+  Dashboard,
+  GuideView,
+  ExportView,
+  LandingPage,
+  type NavTab,
 } from './components';
+import { useI18n } from './i18n';
 import { AssessmentModeContext } from './mmse/mode';
 import type { AssessmentMode } from './mmse/mode';
 import { DEFAULT_ASSESSMENT_MODE } from './mmse/mode';
@@ -59,7 +68,14 @@ function getInitialTheme(): ThemeMode {
   return 'dark';
 }
 
+function isAppRoute(pathname: string): boolean {
+  return pathname === '/app' || pathname.startsWith('/app/');
+}
+
 function App() {
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [mode, setMode] = useState<AssessmentMode>(DEFAULT_ASSESSMENT_MODE);
   const [details, setDetails] = useState<DetailsDraft>(EMPTY_DETAILS);
@@ -73,6 +89,9 @@ function App() {
 
   const [history, setHistory] = useState<AssessmentHistoryEntry[]>(() => loadHistory());
   const [showHistory, setShowHistory] = useState(false);
+  const [activeTab, setActiveTab] = useState<NavTab>('assess');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const { t } = useI18n();
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -84,6 +103,20 @@ function App() {
   }, [theme]);
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((to: '/' | '/app') => {
+    if (window.location.pathname !== to) {
+      window.history.pushState({}, '', to);
+      setPathname(to);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   useEffect(() => {
     const session = loadSession();
@@ -146,6 +179,10 @@ function App() {
       }));
     }
   };
+
+  const handleFieldSet = useCallback((name: keyof DetailsDraft, value: string | number) => {
+    setDetails((prev) => ({ ...prev, [name]: value }));
+  }, []);
 
   const handleMmseComplete = (score: number) => {
     setMmseScore(score);
@@ -244,79 +281,59 @@ function App() {
 
   const detailsValidState = detailsValid(details);
 
+  if (!isAppRoute(pathname)) {
+    return (
+      <LandingPage
+        onLaunchApp={() => navigate('/app')}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+    );
+  }
+
+  const topActions = (
+    <>
+      <AccessibilityBar />
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+        title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+        className="cg-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold"
+      >
+        {theme === 'dark' ? (
+          <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        ) : (
+          <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        )}
+        <span className="hidden sm:inline">{theme === 'dark' ? t('app.themeLight') : t('app.themeDark')}</span>
+      </button>
+    </>
+  );
+
   return (
     <AssessmentModeContext.Provider value={mode}>
-      <Layout compactHero={phase === 'form'}>
-        {/* Top-right controls: Theme toggle + Hamburger menu (phone < md) / History Side Panel button (md+) */}
-        <div className="fixed top-3 right-3 sm:top-4 sm:right-4 z-30 flex items-center gap-2">
-          {/* Light / Dark Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 md:py-2 rounded-xl text-xs font-semibold border border-white/15 bg-black/60 backdrop-blur-xl text-gray-200 hover:bg-white/10 shadow-lg transition-all"
-          >
-            {theme === 'dark' ? (
-              <svg className="w-4 h-4 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-              </svg>
-            ) : (
-              <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-              </svg>
-            )}
-            <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
-          </button>
-
-          {/* Mobile Hamburger Button */}
-          <button
-            type="button"
-            onClick={() => setShowHistory(true)}
-            aria-label="Open offline history menu"
-            className="md:hidden inline-flex items-center gap-2 px-3 py-2.5 rounded-xl border border-white/15 bg-black/70 backdrop-blur-xl text-gray-200 hover:bg-white/10 shadow-lg transition-all"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-            {history.length > 0 && (
-              <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-blue-500/25 text-blue-300 border border-blue-400/30">
-                {history.length}
-              </span>
-            )}
-          </button>
-
-          {/* Tablet / Laptop / PC Side Panel Button */}
-          <button
-            type="button"
-            onClick={() => setShowHistory(true)}
-            className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border border-white/15 bg-black/60 backdrop-blur-xl text-gray-200 hover:bg-white/10 hover:border-white/25 shadow-lg transition-all"
-          >
-            <svg
-              className="w-4 h-4 text-blue-400"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            <span>Offline History</span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] bg-white/10 text-gray-300">
-              {history.length}
-            </span>
-          </button>
-        </div>
+      <Layout
+        compactHero={phase === 'form'}
+        topActions={topActions}
+        sidebarExpanded={sidebarOpen}
+        onLogoClick={() => navigate('/')}
+        sidebar={
+          <SidebarNav
+            active={activeTab}
+            onSelect={setActiveTab}
+            onHome={() => navigate('/')}
+            collapsed={!sidebarOpen}
+            onToggleCollapse={() => setSidebarOpen((v) => !v)}
+            historyCount={history.length}
+            onOpenHistory={() => setShowHistory(true)}
+          />
+        }
+      >
 
         <HistoryPanel
           open={showHistory}
@@ -338,7 +355,20 @@ function App() {
           )}
         </AnimatePresence>
 
-        {phase === 'mode' || phase === 'details' || phase === 'mmse' ? (
+        {activeTab === 'dashboard' ? (
+          <Dashboard
+            entries={history}
+            onDelete={(id) => setHistory(deleteHistoryEntry(id))}
+            onStartAssess={() => setActiveTab('assess')}
+          />
+        ) : activeTab === 'guide' ? (
+          <GuideView />
+        ) : activeTab === 'export' ? (
+          <ExportView
+            entries={history}
+            onRestored={(next) => setHistory(next)}
+          />
+        ) : phase === 'mode' || phase === 'details' || phase === 'mmse' ? (
           phase === 'mmse' ? (
             <div className="flex justify-center mt-4 lg:-mx-[max(0px,calc(50vw-600px))] lg:px-4">
               <div className="w-full">
@@ -365,9 +395,10 @@ function App() {
                     onContinue={() => setPhase('details')}
                   />
                 ) : (
-                  <AssessmentDetails
+                  <AssessmentWizard
                     formData={details}
                     onChange={handleDetailsChange}
+                    onFieldSet={handleFieldSet}
                     onBack={() => setPhase(mmseScore !== null ? 'form' : 'mode')}
                     onContinue={() => setPhase(mmseScore !== null ? 'form' : 'mmse')}
                     hasCompletedMmse={mmseScore !== null}
@@ -492,6 +523,12 @@ function App() {
           </div>
         )}
       </Layout>
+      <BottomNav
+        active={activeTab}
+        onSelect={setActiveTab}
+        historyCount={history.length}
+        onOpenHistory={() => setShowHistory(true)}
+      />
     </AssessmentModeContext.Provider>
   );
 }

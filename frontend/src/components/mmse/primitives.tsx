@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import type { ItemState, MmsePhase, ScoreMark } from '../../mmse/state';
 import { effectiveCorrect } from '../../mmse/state';
 import { useAssessmentMode } from '../../mmse/mode';
+import { SpeakButton } from '../SpeakButton';
+import { useI18n } from '../../i18n';
 
 interface GlassCardProps {
   children: React.ReactNode;
@@ -12,11 +14,9 @@ interface GlassCardProps {
 export const GlassCard: React.FC<GlassCardProps> = ({ children, className = '' }) => {
   return (
     <div
-      className={`relative bg-black/40 backdrop-blur-2xl rounded-2xl sm:rounded-[2rem] shadow-[0_8px_32px_rgba(0,0,0,0.4)] border border-white/10 p-4 sm:p-6 md:p-8 overflow-hidden ${className}`}
+      className={`cg-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 overflow-hidden ${className}`}
     >
-      <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-black/20 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-blue-500/5 via-transparent to-transparent pointer-events-none" />
-      <div className="relative">{children}</div>
+      {children}
     </div>
   );
 };
@@ -75,7 +75,17 @@ export const SectionNavigationContext = createContext<SectionNavigationValue>({
 export const useSectionNavigation = (): SectionNavigationValue =>
   useContext(SectionNavigationContext);
 
-/** Single-line patient response input; Enter advances when the section is complete. */
+export interface SubStepNavigationValue {
+  goToNextSubStep: () => void;
+  hasNextSubStep: boolean;
+}
+
+export const SubStepNavigationContext = createContext<SubStepNavigationValue>({
+  goToNextSubStep: () => {},
+  hasNextSubStep: false,
+});
+
+/** Single-line patient response input; Enter advances sub-step or section when filled. */
 const PatientResponseInput: React.FC<{
   value: string;
   onChange: (value: string) => void;
@@ -84,11 +94,17 @@ const PatientResponseInput: React.FC<{
   className?: string;
 }> = ({ value, onChange, placeholder, onKeyDown, className }) => {
   const { canAdvance, goToNext } = useSectionNavigation();
+  const { hasNextSubStep, goToNextSubStep } = useContext(SubStepNavigationContext);
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event);
-    if (event.key === 'Enter' && canAdvance) {
-      event.preventDefault();
-      goToNext();
+    if (event.key === 'Enter') {
+      if (hasNextSubStep && value.trim() !== '') {
+        event.preventDefault();
+        goToNextSubStep();
+      } else if (canAdvance) {
+        event.preventDefault();
+        goToNext();
+      }
     }
   };
   return (
@@ -625,6 +641,7 @@ export const AIScoredResponse: React.FC<AIScoredResponseProps> = ({
     });
   };
 
+  const { t } = useI18n();
   const speechHook = useSpeechRecognition((transcript) => {
     onResponseChange(transcript);
   });
@@ -643,6 +660,11 @@ export const AIScoredResponse: React.FC<AIScoredResponseProps> = ({
         multiline={multiline}
         rightSlot={speech && speechSupported && !multiline ? micButton : undefined}
       />
+      {speech && !speechSupported && typeof navigator !== 'undefined' && !navigator.onLine && (
+        <p className="text-xs text-amber-300/80 mt-1.5">
+          {t('accessibility.offlineVoiceFallback')}
+        </p>
+      )}
       {listening && (
         <p className="text-[13px] text-blue-300/80 mt-1.5">Listening… ask the patient to speak now.</p>
       )}
@@ -654,9 +676,12 @@ export const AIScoredResponse: React.FC<AIScoredResponseProps> = ({
     return (
       <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 md:p-5 space-y-4">
         {top}
-        <div>
-          <p className={questionTextClass}>{question}</p>
-          {visibleHint && <p className={`${helperTextClass} text-gray-500 mt-1`}>{visibleHint}</p>}
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className={questionTextClass}>{question}</p>
+            {visibleHint && <p className={`${helperTextClass} text-gray-500 mt-1`}>{visibleHint}</p>}
+          </div>
+          <SpeakButton text={question} className="shrink-0" />
         </div>
         <PatientResponse value={item.response} onChange={onResponseChange} placeholder={placeholder} />
         {phase === 'collect' && item.response.trim() ? (
@@ -673,9 +698,12 @@ export const AIScoredResponse: React.FC<AIScoredResponseProps> = ({
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 md:p-5 space-y-4">
       {top}
-      <div>
-        <p className={questionTextClass}>{question}</p>
-        {visibleHint && <p className={`${helperTextClass} text-gray-500 mt-1`}>{visibleHint}</p>}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className={questionTextClass}>{question}</p>
+          {visibleHint && <p className={`${helperTextClass} text-gray-500 mt-1`}>{visibleHint}</p>}
+        </div>
+        <SpeakButton text={question} className="shrink-0" />
       </div>
       {responseField}
       {phase === 'collect' ? (
@@ -728,6 +756,12 @@ export const SectionShell: React.FC<SectionShellProps> = ({
 }) => {
   const mode = useAssessmentMode();
   const examinerView = mode !== 'patient';
+  const [showBriefing, setShowBriefing] = useState(
+    () => examinerView && Boolean(instructions) && phase === 'collect' && responseCount === 0
+  );
+
+  const showingInstructionsOnly = examinerView && Boolean(instructions) && phase === 'collect' && showBriefing;
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 24 }}
@@ -735,7 +769,7 @@ export const SectionShell: React.FC<SectionShellProps> = ({
       transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
     >
       <GlassCard>
-        <div className="flex items-start justify-between gap-4 mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
           <div>
             <h3 className="text-xl md:text-2xl font-semibold text-white tracking-tight">{title}</h3>
             {kind && (
@@ -751,19 +785,48 @@ export const SectionShell: React.FC<SectionShellProps> = ({
             )}
           </div>
           {examinerView ? (
-            phase === 'collect' ? (
-              <span className="shrink-0 text-sm font-semibold text-white/80 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
-                {responseCount} <span className="text-gray-500">/ {maxScore} responses</span>
-              </span>
-            ) : (
-              <span className="shrink-0 text-sm font-semibold text-white/80 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
-                {score} <span className="text-gray-500">/ {maxScore}</span>
-              </span>
-            )
+            <div className="flex flex-wrap items-center gap-2">
+              {Boolean(instructions) && phase === 'collect' && !showBriefing && (
+                <button
+                  type="button"
+                  onClick={() => setShowBriefing(true)}
+                  className="cg-btn-secondary px-3 py-1.5 rounded-xl text-xs font-bold"
+                >
+                  Show Examiner Instructions
+                </button>
+              )}
+              {phase === 'collect' ? (
+                <span className="shrink-0 text-sm font-semibold text-white/80 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
+                  {responseCount} <span className="text-gray-500">/ {maxScore} responses</span>
+                </span>
+              ) : (
+                <span className="shrink-0 text-sm font-semibold text-white/80 bg-white/5 border border-white/10 rounded-xl px-3 py-1.5">
+                  {score} <span className="text-gray-500">/ {maxScore}</span>
+                </span>
+              )}
+            </div>
           ) : null}
         </div>
-        {examinerView && instructions && <div className="mb-6">{instructions}</div>}
-        <div className="space-y-3">{children}</div>
+
+        {showingInstructionsOnly ? (
+          <div className="space-y-4">
+            {instructions}
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.vibrate?.(20);
+                  setShowBriefing(false);
+                }}
+                className="cg-btn-primary min-h-[48px] px-6 py-2.5 rounded-xl text-sm font-bold"
+              >
+                Hide Instructions &amp; Start Patient Input
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">{children}</div>
+        )}
       </GlassCard>
     </motion.div>
   );

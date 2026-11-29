@@ -18,6 +18,7 @@ import {
 import { MMSE_SECTIONS } from '../../mmse/config';
 import { evaluateMmseBatch } from '../../api';
 import { useAssessmentMode } from '../../mmse/mode';
+import { useI18n } from '../../i18n';
 import { MMSEIntroduction } from './MMSEIntroduction';
 import { MMSESummary } from './MMSESummary';
 import { SectionNavigationContext } from './primitives';
@@ -116,6 +117,14 @@ export const MMSEAssessment: React.FC<MMSEAssessmentProps> = ({
   }, []);
 
   const mode = useAssessmentMode();
+  const { t } = useI18n();
+  const [timerSeconds, setTimerSeconds] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (timerSeconds === null || timerSeconds <= 0) return;
+    const id = window.setTimeout(() => setTimerSeconds((s) => (s !== null ? s - 1 : null)), 1000);
+    return () => window.clearTimeout(id);
+  }, [timerSeconds]);
 
   const update = (updater: (draft: MMSEState) => void) => {
     setState((prev) => {
@@ -263,23 +272,50 @@ export const MMSEAssessment: React.FC<MMSEAssessmentProps> = ({
     );
   }
 
+  const totalFilledItems = MMSE_SECTIONS.reduce(
+    (sum, sec) => sum + responseCounts[sec.id].done,
+    0
+  );
+  const totalPossibleItems = MMSE_SECTIONS.reduce(
+    (sum, sec) => sum + responseCounts[sec.id].max,
+    0
+  );
+  const filledPct =
+    totalPossibleItems > 0 ? Math.round((totalFilledItems / totalPossibleItems) * 100) : 0;
+
   return (
     <div className="relative w-full">
       {/* Centered content column: header/progress, question cards, and navigation
           all share the same readable width, centered inside the wide MMSE shell.
           The page scrolls normally (no internal scroll container). */}
       <div className="mx-auto w-full max-w-[1250px]">
-        {/* Unified assessment header: step, controls, progress */}
-        <div className="mb-5">
-          <div className="flex items-center justify-between gap-4 mb-2.5">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-[0.08em]">
-              MMSE Assessment · {step} of {MMSE_SECTIONS.length}
-            </p>
+        {/* Unified assessment header: step, filled tracking, controls, timeline */}
+        <div className="mb-5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <p className="text-xs font-bold uppercase tracking-[0.08em]">
+                {t(`mmse.sections.${section.id}`)} · {step} / {MMSE_SECTIONS.length}
+              </p>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold cg-subtle">
+                Filled: {totalFilledItems} / {totalPossibleItems} ({filledPct}%)
+              </span>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
+              {mode !== 'patient' && (
+                <button
+                  type="button"
+                  onClick={() => setTimerSeconds((s) => (s !== null && s > 0 ? null : 60))}
+                  className="cg-btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  {timerSeconds !== null && timerSeconds > 0
+                    ? t('mmse.timerRunning', { secs: timerSeconds })
+                    : t('mmse.timerStart')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleReTake}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+                className="cg-btn-warning px-3 py-1.5 rounded-xl text-xs font-bold"
               >
                 Re-take MMSE
               </button>
@@ -287,20 +323,50 @@ export const MMSEAssessment: React.FC<MMSEAssessmentProps> = ({
                 <button
                   type="button"
                   onClick={onRestartAssessment}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 transition-colors"
+                  className="cg-btn-danger px-3 py-1.5 rounded-xl text-xs font-bold"
                 >
                   Restart Assessment
                 </button>
               )}
             </div>
           </div>
-          <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-            <motion.div
-              className="h-full bg-gradient-to-r from-blue-600 to-blue-400 rounded-full"
-              initial={false}
-              animate={{ width: `${(step / MMSE_SECTIONS.length) * 100}%` }}
-              transition={{ duration: 0.4, ease: 'easeInOut' }}
-            />
+
+          {/* 11-Segment MMSE Section Timeline */}
+          <div className="flex items-center gap-1.5" aria-label="MMSE section timeline">
+            {MMSE_SECTIONS.map((sec, idx) => {
+              const secNum = idx + 1;
+              const countsForSec = responseCounts[sec.id];
+              const isDone = countsForSec.done >= countsForSec.max;
+              const isActive = secNum === step;
+              const canJumpTo =
+                secNum <= step ||
+                MMSE_SECTIONS.slice(0, secNum - 1).every((prevSec) =>
+                  canNavigateSection(prevSec.id, state, mode, phase)
+                );
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  disabled={assessing || !canJumpTo}
+                  onClick={() => {
+                    if (!assessing && canJumpTo) {
+                      navigator.vibrate?.(15);
+                      setStep(secNum);
+                    }
+                  }}
+                  title={`${t(`mmse.sections.${sec.id}`)} (${countsForSec.done}/${countsForSec.max})`}
+                  aria-label={`${t(`mmse.sections.${sec.id}`)} (${countsForSec.done}/${countsForSec.max})`}
+                  style={{
+                    backgroundColor: isActive
+                      ? 'var(--accent)'
+                      : isDone
+                      ? 'var(--success)'
+                      : 'var(--border-subtle)',
+                  }}
+                  className="h-2.5 flex-1 rounded-full transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                />
+              );
+            })}
           </div>
         </div>
 
@@ -322,25 +388,45 @@ export const MMSEAssessment: React.FC<MMSEAssessmentProps> = ({
           </motion.div>
         </SectionNavigationContext.Provider>
 
+        {/* Compact Docked Examiner Bar for Examiner + Patient Mode */}
+        {mode === 'both' && (
+          <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-200 font-bold uppercase tracking-wider">
+                {t('mmse.examinerBarTitle')}
+              </span>
+              <span className="text-gray-200 font-medium">
+                {t('mmse.rubricLabel')}: {section.max} pts max
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-amber-200 font-semibold">
+              <span>
+                {t('mmse.scoreLabel')}: {scores[section.id]} / {section.max}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Stable navigation: reachable at the end of the section content */}
-        <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+        <div className="mt-5 pt-4 border-t border-current/10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setStep((current) => Math.max(current - 1, 1))}
             disabled={step === 1 || assessing}
-            className="min-h-[44px] px-5 py-2.5 rounded-lg text-sm font-semibold border border-white/10 bg-white/5 text-gray-300 transition-all duration-200 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="cg-btn-secondary min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Back
+            Previous
           </button>
-          <p className="order-first sm:order-none w-full sm:w-auto text-xs text-gray-500 text-center">{centerMessage}</p>
-          <button
-            type="button"
-            onClick={goToNext}
-            disabled={!navigable || assessing}
-            className="min-h-[44px] px-5 py-2.5 rounded-lg text-sm font-semibold bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white transition-all duration-200 hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {step === MMSE_SECTIONS.length ? 'View Summary' : 'Next'}
-          </button>
+          <p className="order-first sm:order-none w-full sm:w-auto text-xs cg-text-muted text-center">{centerMessage}</p>
+          {canAdvance && (
+            <button
+              type="button"
+              onClick={goToNext}
+              className="cg-btn-primary min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-bold"
+            >
+              {step === MMSE_SECTIONS.length ? 'View Summary' : 'Next'}
+            </button>
+          )}
         </div>
       </div>
     </div>

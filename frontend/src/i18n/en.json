@@ -1,0 +1,243 @@
+{
+  "app": {
+    "title": "Alzheimer's Risk Assessment",
+    "subtitle": "100% Offline Cognitive Screening & Risk Analysis",
+    "offlineBadge": "100% Offline · Zero Server Calls",
+    "languageLabel": "Language",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "history": "History",
+    "restart": "Restart",
+    "newPatient": "+ New Patient",
+    "back": "Back",
+    "next": "Next",
+    "continue": "Continue",
+    "skip": "Skip"
+  },
+  "nav": {
+    "assess": "Assess",
+    "dashboard": "Dashboard",
+    "guide": "Guide",
+    "export": "Export"
+  },
+  "accessibility": {
+    "barLabel": "Senior Accessibility",
+    "textSize": "Text Size",
+    "sizeNormal": "Normal",
+    "sizeLarge": "Large",
+    "sizeXl": "Extra Large",
+    "highContrast": "High Contrast",
+    "autoRead": "Auto Read-Aloud",
+    "listen": "Listen",
+    "stopAudio": "Stop",
+    "offlineVoiceFallback": "Offline mode: tap an option or type below"
+  },
+  "mode": {
+    "heading": "Who is performing this assessment?",
+    "subheading": "Choose the assessment mode. This adapts prompts and controls — it never changes scoring.",
+    "patientTitle": "Patient",
+    "patientDesc": "Simplified first-person questions, large touch cards, voice read-aloud, and on-screen drawing.",
+    "examinerTitle": "Examiner",
+    "examinerDesc": "Clinical third-person prompts, fast-entry controls, scoring rubrics, timers, and camera/photo upload.",
+    "bothTitle": "Examiner + Patient",
+    "bothDesc": "Clean patient-facing prompt on top with a compact docked Examiner scoring bar at the bottom."
+  },
+  "wizard": {
+    "stepOf": "Step {current} of {total}",
+    "minLeft": "~{mins} min left",
+    "almostDone": "Almost done",
+    "exactValue": "Exact clinical value",
+    "patientName": {
+      "patientPrompt": "What is your name?",
+      "examinerPrompt": "Patient's Full Name",
+      "hint": "Optional — used on printable reports. Leave blank for anonymous.",
+      "placeholder": "e.g. Aarav Sharma"
+    },
+    "age": {
+      "patientPrompt": "How old are you?",
+      "examinerPrompt": "Patient's Age (years)",
+      "hint": "Valid clinical range: 50–100 years",
+      "placeholder": "e.g. 68"
+    },
+    "education": {
+      "patientPrompt": "What is the highest level of education you completed?",
+      "examinerPrompt": "Patient's Education Level",
+      "none": "No Formal Schooling",
+      "highSchool": "High School",
+      "bachelors": "Bachelor's Degree",
+      "higher": "Higher / Postgraduate"
+    },
+    "familyHistory": {
+      "patientPrompt": "Has anyone in your immediate family had Alzheimer's or dementia?",
+      "examinerPrompt": "Family History of Alzheimer's",
+      "no": "No",
+      "noDesc": "No known family history",
+      "yes": "Yes",
+      "yesDesc": "Parent, sibling, or close relative"
+    },
+    "memoryComplaints": {
+      "patientPrompt": "Have you noticed frequent trouble remembering recent events or names?",
+      "examinerPrompt": "Subjective Memory Complaints",
+      "no": "No Trouble",
+      "noDesc": "Memory feels normal for age",
+      "yes": "Yes, Frequent",
+      "yesDesc": "Noticeable forgetfulness"
+    },
+    "behavioralProblems": {
+      "patientPrompt": "Have you or family noticed unusual mood shifts, confusion, or agitation?",
+      "examinerPrompt": "Behavioral Problems",
+      "no": "No",
+      "noDesc": "Mood & behavior are steady",
+      "yes": "Yes",
+      "yesDesc": "Noticeable mood or behavior changes"
+    },
+    "sleepQuality": {
+      "patientPrompt": "How well do you usually sleep at night?",
+      "examinerPrompt": "Sleep Quality (4–10 Clinical Scale)",
+      "poor": "Poor Sleep",
+      "poorDesc": "Often restless or awake",
+      "fair": "Fair Sleep",
+      "fairDesc": "Wakes up a few times",
+      "good": "Good Sleep",
+      "goodDesc": "Mostly restful night",
+      "excellent": "Deep & Restful",
+      "excellentDesc": "Sleeps soundly every night"
+    },
+    "physicalActivity": {
+      "patientPrompt": "How much physical activity or walking do you do each week?",
+      "examinerPrompt": "Physical Activity (0–10 hrs/week)",
+      "sedentary": "Very Little",
+      "sedentaryDesc": "Mostly resting / < 1 hr/wk",
+      "light": "Light Walks",
+      "lightDesc": "1–3 hrs/week",
+      "moderate": "Regular Activity",
+      "moderateDesc": "4–6 hrs/week",
+      "active": "Very Active",
+      "activeDesc": "7+ hrs/week"
+    },
+    "functionalAssessment": {
+      "patientPrompt": "How easily can you manage daily tasks like finances, shopping, or phone calls?",
+      "examinerPrompt": "Functional Assessment (0–10 Scale)",
+      "needsHelp": "Needs Frequent Help",
+      "needsHelpDesc": "Difficulty with bills or errands",
+      "someHelp": "Needs Some Help",
+      "someHelpDesc": "Manages most tasks with reminders",
+      "independent": "Fully Independent",
+      "independentDesc": "Handles all tasks smoothly"
+    },
+    "adl": {
+      "patientPrompt": "How independently can you manage personal care (dressing, bathing, meals)?",
+      "examinerPrompt": "Activities of Daily Living (ADL 0–10)",
+      "dependent": "Needs Assistance",
+      "dependentDesc": "Requires regular caregiver help",
+      "partial": "Mostly Independent",
+      "partialDesc": "Needs occasional support",
+      "independent": "Completely Independent",
+      "independentDesc": "Manages personal care alone"
+    },
+    "continueToMmse": "Start MMSE Screening",
+    "saveAndReturn": "Save & Return to Results"
+  },
+  "mmse": {
+    "title": "MMSE Cognitive Screening",
+    "patientIntro": "Now we will do a few short memory, word, and drawing activities together. Take your time!",
+    "examinerIntro": "Administer the 11-section Mini-Mental State Examination (30 points total).",
+    "recallWords": ["Apple", "Table", "Penny"],
+    "repetitionPhrase": "No ifs, ands, or buts.",
+    "commandText": "Take the paper in your right hand, fold it in half, and put it on the floor.",
+    "readingInstruction": "CLOSE YOUR EYES",
+    "writingPrompt": "Make up and write a sentence about anything.",
+    "copyingPrompt": "Draw two intersecting five-sided shapes (pentagons) like the picture.",
+    "examinerBarTitle": "Examiner Docked Control",
+    "timerStart": "Start 60s Timer",
+    "timerRunning": "Time left: {secs}s",
+    "rubricLabel": "Scoring Rubric",
+    "pass": "Pass (1)",
+    "fail": "Fail (0)",
+    "scoreLabel": "Score",
+    "sections": {
+      "orientationTime": "Orientation to Time",
+      "orientationPlace": "Orientation to Place",
+      "registration": "3-Word Registration",
+      "attention": "Attention & Calculation",
+      "delayedRecall": "Delayed Recall",
+      "naming": "Object Naming",
+      "repetition": "Phrase Repetition",
+      "command": "Three-Step Command",
+      "reading": "Reading",
+      "writing": "Writing",
+      "copying": "Pentagon Copying"
+    },
+    "timeQuestions": {
+      "year": "What year is it?",
+      "season": "What season is it?",
+      "date": "What is today's date?",
+      "day": "What day of the week is it?",
+      "month": "What month is it?"
+    },
+    "placeQuestions": {
+      "state": "What state are we in?",
+      "county": "What district or division are we in?",
+      "town": "What city or town are we in?",
+      "building": "What hospital or building are we in?",
+      "floor": "What floor are we on?"
+    }
+  },
+  "results": {
+    "title": "Screening Results",
+    "patientTitle": "Your Cognitive Wellness Summary",
+    "offlineTag": "100% Offline Inference",
+    "lowRisk": "Low Risk",
+    "moderateRisk": "Moderate Risk",
+    "highRisk": "High Risk",
+    "patientLowDesc": "Your screening responses are within a healthy baseline range. Keep up regular walks, restful sleep, and social activities.",
+    "patientModerateDesc": "Some areas show mild changes worth keeping an eye on. Consider sharing this report with your family doctor at your next visit.",
+    "patientHighDesc": "Your screening shows signals that warrant a closer check-up. Please consult a neurologist or geriatric specialist for a full evaluation.",
+    "mmseScore": "MMSE Score",
+    "riskProbability": "Risk Probability",
+    "clinicalNote": "Threshold: ≥ 45.0% elevated signal; Moderate ≥ 35%; High ≥ 65%. Screening tool only — not a medical diagnosis."
+  },
+  "dashboard": {
+    "title": "Offline Wellness Dashboard",
+    "subtitle": "All records are stored privately on this device.",
+    "emptyTitle": "No Assessments Yet",
+    "emptyDesc": "Complete an assessment to see your risk gauge, longitudinal trends, and domain breakdown.",
+    "startFirst": "Start First Assessment",
+    "riskGauge": "Latest Risk Gauge",
+    "trendChart": "Longitudinal Trend (MMSE & Risk %)",
+    "domainBreakdown": "Cognitive & Lifestyle Domains",
+    "recentHistory": "Recent Assessments",
+    "totalAssessments": "Total Assessments",
+    "latestMmse": "Latest MMSE",
+    "delete": "Delete"
+  },
+  "export": {
+    "title": "Offline Reports & Data Backup",
+    "subtitle": "Generate clinical reports or back up your records 100% offline. Nothing is ever uploaded.",
+    "htmlReport": "Download Clinical Report (HTML / Print-to-PDF)",
+    "htmlReportDesc": "Opens a clean, print-ready clinical report you can save as PDF or print.",
+    "csvHistory": "Download Assessment History (CSV)",
+    "csvHistoryDesc": "Spreadsheet-compatible file with all past MMSE scores, clinical inputs, and risk tiers.",
+    "jsonBackup": "Backup Full Data (JSON)",
+    "jsonBackupDesc": "Save a complete offline backup of all assessments to transfer or archive.",
+    "jsonRestore": "Restore Data from Backup (JSON)",
+    "jsonRestoreDesc": "Import a previously saved JSON backup file onto this device.",
+    "restoredCount": "Restored {count} assessment records.",
+    "invalidBackup": "Invalid backup file format.",
+    "noData": "Complete at least one assessment before exporting."
+  },
+  "guide": {
+    "title": "Caregiver & Screening Guide",
+    "subtitle": "Everything you need to know about CogniGuard's offline screening.",
+    "privacyTitle": "100% Offline & Private",
+    "privacyBody": "All machine learning inference, MMSE scoring, drawing analysis, and report generation run locally on your phone or computer. Zero data is sent to any server.",
+    "mmseTitle": "Understanding the MMSE (0–30)",
+    "mmseBody": "The Mini-Mental State Examination checks orientation, memory registration, attention, delayed recall, language, and visual copying. Scores ≥ 24 are typically within normal range.",
+    "tipsTitle": "Tips for Indian Families & Caregivers",
+    "tipsList": [
+      "Choose the patient's most comfortable language and enable Read-Aloud for senior-friendly guidance.",
+      "Use Patient Mode for self-checkups, or Examiner + Patient Mode when a family member or clinician assists.",
+      "Track assessments over months in the Dashboard and bring the printed HTML/PDF report to your doctor."
+    ]
+  }
+}

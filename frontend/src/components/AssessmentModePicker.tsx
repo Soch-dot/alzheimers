@@ -1,8 +1,6 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import type { AssessmentMode } from '../mmse/mode';
-import { ASSESSMENT_MODES } from '../mmse/mode';
-import { FormPanel } from './';
+import { LANGUAGES, useI18n, type LanguageCode } from '../i18n';
 
 interface AssessmentModePickerProps {
   selected: AssessmentMode;
@@ -10,83 +8,118 @@ interface AssessmentModePickerProps {
   onContinue: () => void;
 }
 
-/**
- * First step of the flow: choose who is performing the assessment.
- *
- * The selection gates which functional interactions are available later
- * (Patient hides examiner-only UI). It is persisted (along with the Assessment
- * Details fields) in localStorage and restored on the next visit. The choice
- * itself never changes MMSE scoring.
- */
 export const AssessmentModePicker: React.FC<AssessmentModePickerProps> = ({
   selected,
   onSelect,
   onContinue,
 }) => {
+  const { lang, setLang, t } = useI18n();
+
+  const modes: { id: AssessmentMode; title: string; description: string }[] = [
+    {
+      id: 'patient',
+      title: t('mode.patientTitle'),
+      description: t('mode.patientDesc'),
+    },
+    {
+      id: 'examiner',
+      title: t('mode.examinerTitle'),
+      description: t('mode.examinerDesc'),
+    },
+    {
+      id: 'both',
+      title: t('mode.bothTitle'),
+      description: t('mode.bothDesc'),
+    },
+  ];
+
   return (
-    <FormPanel
+    <form
       onSubmit={(e) => {
         e.preventDefault();
+        navigator.vibrate?.(20);
         onContinue();
       }}
+      className="cg-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-4"
     >
+      {/* Clean Language Selector Pills */}
+      <div className="space-y-1.5">
+        <p className="text-[11px] font-bold uppercase tracking-wider cg-text-muted">
+          {t('app.languageLabel')}
+        </p>
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+          {LANGUAGES.map((l) => {
+            const active = lang === l.code;
+            return (
+              <button
+                key={l.code}
+                type="button"
+                onClick={() => {
+                  navigator.vibrate?.(15);
+                  setLang(l.code as LanguageCode);
+                }}
+                className={`min-h-[40px] px-2 py-1 rounded-xl text-center transition-all ${
+                  active ? 'cg-option-active font-bold' : 'cg-option'
+                }`}
+              >
+                <span className="block text-xs sm:text-sm leading-tight">{l.nativeName}</span>
+                <span className="block text-[10px] cg-text-muted leading-tight">{l.englishName}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div>
-        <h2 className="text-xl md:text-2xl font-semibold text-white tracking-tight">
-          Who is performing this assessment?
+        <h2 className="text-lg sm:text-xl font-bold tracking-tight">
+          {t('mode.heading')}
         </h2>
-        <p className="text-sm text-gray-400 font-light mt-2">
-          Choose the assessment mode. The mode controls which controls are shown —
-          it does not change how the assessment is scored.
+        <p className="text-xs sm:text-sm cg-text-muted mt-0.5">
+          {t('mode.subheading')}
         </p>
       </div>
 
-      <div className="space-y-3">
-        {ASSESSMENT_MODES.map((mode) => {
+      <div className="space-y-2.5">
+        {modes.map((mode) => {
           const active = selected === mode.id;
           return (
-            <motion.button
+            <button
               key={mode.id}
               type="button"
-              onClick={() => onSelect(mode.id)}
-              whileTap={{ scale: 0.99 }}
-              className={`w-full text-left rounded-xl border p-4 transition-all duration-200 ${
-                active
-                  ? 'border-blue-400/50 bg-blue-500/10'
-                  : 'border-white/10 bg-white/5 hover:bg-white/10'
+              onClick={() => {
+                navigator.vibrate?.(20);
+                onSelect(mode.id);
+              }}
+              className={`min-h-[52px] w-full text-left rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3 ${
+                active ? 'cg-option-active' : 'cg-option'
               }`}
             >
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-white">{mode.title}</p>
-                  <p className="text-xs text-gray-400 font-light mt-1">
-                    {mode.description}
-                  </p>
-                </div>
-                <span
-                  className={`shrink-0 w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                    active ? 'border-blue-400' : 'border-white/20'
-                  }`}
-                >
-                  {active && (
-                    <span className="w-2 h-2 rounded-full bg-blue-400" />
-                  )}
-                </span>
+              <div>
+                <p className="text-sm sm:text-base font-bold">{mode.title}</p>
+                <p className="text-xs cg-text-muted mt-0.5">
+                  {mode.description}
+                </p>
               </div>
-            </motion.button>
+              <span
+                className={`shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                  active ? 'border-current' : 'border-gray-400'
+                }`}
+              >
+                {active && <span className="w-2.5 h-2.5 rounded-full bg-current" />}
+              </span>
+            </button>
           );
         })}
       </div>
 
-      <div className="pt-12 border-t border-white/10">
-        <motion.button
+      <div className="pt-2">
+        <button
           type="submit"
-          whileHover={{ scale: 1.02, y: -2 }}
-          whileTap={{ scale: 0.98, y: 0 }}
-          className="w-full px-8 py-4 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white text-base font-semibold rounded-xl hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 transition-all duration-200 shadow-[0_4px_16px_rgba(59,130,246,0.4)] hover:shadow-[0_6px_24px_rgba(59,130,246,0.5)]"
+          className="cg-btn-primary min-h-[50px] w-full px-6 py-3 text-base font-bold rounded-2xl"
         >
-          Continue
-        </motion.button>
+          {t('app.continue')} →
+        </button>
       </div>
-    </FormPanel>
+    </form>
   );
 };

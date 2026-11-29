@@ -1,7 +1,11 @@
-import React from 'react';
-import type { ItemState, MMSEState, MmsePhase } from '../../mmse/state';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import type { ItemState, MMSEState, MmsePhase, TimeKey } from '../../mmse/state';
 import { computeScores } from '../../mmse/state';
 import { sectionResponseCounts } from '../../mmse/batch';
+import { useI18n } from '../../i18n';
+import { useAccessibility } from '../../mmse/accessibility';
+import { SpeakButton } from '../SpeakButton';
 import {
   ATTENTION_TASKS,
   COPYING_REFERENCE_IMAGE,
@@ -26,11 +30,13 @@ import {
   MicButton,
   PatientResponse,
   SectionShell,
+  SubStepNavigationContext,
   inputClass,
   questionTextClass,
   useSpeechRecognition,
 } from './primitives';
 import { Q11CanvasAssessment } from './Q11CanvasAssessment';
+import { SingleQuestionPager } from './SingleQuestionPager';
 
 export interface SectionProps {
   state: MMSEState;
@@ -42,11 +48,68 @@ export interface SectionProps {
   onHandoffToExaminer?: () => void;
 }
 
+function getQuickChipsForTimeKey(key: TimeKey): { label: string; value: string }[] {
+  const nowYear = new Date().getFullYear();
+  switch (key) {
+    case 'year':
+      return [nowYear - 2, nowYear - 1, nowYear, nowYear + 1].map((y) => ({
+        label: String(y),
+        value: String(y),
+      }));
+    case 'season':
+      return [
+        { label: 'Spring', value: 'Spring' },
+        { label: 'Summer', value: 'Summer' },
+        { label: 'Monsoon', value: 'Monsoon' },
+        { label: 'Autumn', value: 'Fall' },
+        { label: 'Winter', value: 'Winter' },
+      ];
+    case 'day':
+      return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(
+        (d) => ({ label: d, value: d })
+      );
+    case 'month':
+      return [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+      ].map((m) => ({ label: m, value: m }));
+    case 'date':
+    default:
+      return [];
+  }
+}
+
 export const OrientationTimeSection: React.FC<SectionProps> = ({ state, update, phase, onRetry }) => {
   const counts = sectionResponseCounts(state);
+  const [subStep, setSubStep] = useState(0);
+  const { lang, t } = useI18n();
+  const { autoRead, speak } = useAccessibility();
+
+  const currentItem = ORIENTATION_TIME_ITEMS[subStep];
+  const itemState = state.orientationTime.items[currentItem.key];
+  const promptText = t(`mmse.timeQuestions.${currentItem.key}`);
+  const chips = getQuickChipsForTimeKey(currentItem.key);
+  const requiresManualInput = chips.length === 0 || phase !== 'collect';
+
+  useEffect(() => {
+    if (autoRead && phase === 'collect') {
+      speak(promptText);
+    }
+  }, [subStep, lang, autoRead, phase, promptText, speak]);
+
+  const setResponse = (val: string, autoAdvance = false) => {
+    navigator.vibrate?.(20);
+    update((draft) => {
+      draft.orientationTime.items[currentItem.key].response = val;
+    });
+    if (autoAdvance && subStep < ORIENTATION_TIME_ITEMS.length - 1) {
+      window.setTimeout(() => setSubStep((s) => Math.min(s + 1, ORIENTATION_TIME_ITEMS.length - 1)), 180);
+    }
+  };
+
   return (
     <SectionShell
-      title="Orientation to Time"
+      title={t('mmse.sections.orientationTime')}
       score={computeScores(state).orientationTime}
       maxScore={5}
       phase={phase}
@@ -61,20 +124,135 @@ export const OrientationTimeSection: React.FC<SectionProps> = ({ state, update, 
         </ExaminerInstructions>
       }
     >
-      {ORIENTATION_TIME_ITEMS.map((item) => (
-        <AIScoredResponse
-          key={item.key}
-          question={item.prompt}
-          item={state.orientationTime.items[item.key]}
-          update={(patch) =>
-            update((draft) => {
-              Object.assign(draft.orientationTime.items[item.key], patch);
-            })
-          }
-          phase={phase}
-          onRetry={onRetry}
-        />
-      ))}
+      {/* Duolingo-style Sub-Timeline & Filled Tracker */}
+      <div className="space-y-2 pb-1">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span>
+            Question {subStep + 1} of {ORIENTATION_TIME_ITEMS.length}
+          </span>
+          <span className="cg-text-muted">
+            Filled: {counts.orientationTime.done} / {ORIENTATION_TIME_ITEMS.length}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5" aria-label="Orientation to time question timeline">
+          {ORIENTATION_TIME_ITEMS.map((it, i) => {
+            const filled = (state.orientationTime.items[it.key].response ?? '').trim() !== '';
+            const active = i === subStep;
+            return (
+              <button
+                key={it.key}
+                type="button"
+                onClick={() => {
+                  navigator.vibrate?.(15);
+                  setSubStep(i);
+                }}
+                aria-label={`Question ${i + 1}: ${it.label}`}
+                style={{
+                  backgroundColor: active
+                    ? 'var(--accent)'
+                    : filled
+                    ? 'var(--success)'
+                    : 'var(--border-subtle)',
+                }}
+                className="h-2 flex-1 rounded-full transition-all"
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Single Question Card */}
+      <SubStepNavigationContext.Provider
+        value={{
+          hasNextSubStep: subStep < ORIENTATION_TIME_ITEMS.length - 1,
+          goToNextSubStep: () =>
+            setSubStep((s) => Math.min(ORIENTATION_TIME_ITEMS.length - 1, s + 1)),
+        }}
+      >
+        <AnimatePresence mode="wait">
+        <motion.div
+          key={currentItem.key}
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -20 }}
+          transition={{ duration: 0.16 }}
+          className="space-y-3"
+        >
+          {!requiresManualInput ? (
+            <div className="cg-subtle rounded-2xl p-3.5 sm:p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className={questionTextClass}>{promptText}</p>
+                <SpeakButton text={promptText} className="!min-h-[38px] !px-3 !py-1.5 !text-xs shrink-0" />
+              </div>
+              <div
+                className={`grid gap-2 ${
+                  currentItem.key === 'month'
+                    ? 'grid-cols-3 sm:grid-cols-4'
+                    : currentItem.key === 'day'
+                    ? 'grid-cols-2 sm:grid-cols-4'
+                    : 'grid-cols-2 sm:grid-cols-4'
+                }`}
+              >
+                {chips.map((c) => {
+                  const selected =
+                    itemState.response.trim().toLowerCase() === c.value.toLowerCase();
+                  return (
+                    <button
+                      key={c.value}
+                      type="button"
+                      onClick={() => setResponse(c.value, true)}
+                      className={`min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                        selected ? 'cg-option-active' : 'cg-option'
+                      }`}
+                    >
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <AIScoredResponse
+              question={promptText}
+              item={itemState}
+              update={(patch) =>
+                update((draft) => {
+                  Object.assign(draft.orientationTime.items[currentItem.key], patch);
+                })
+              }
+              phase={phase}
+              onRetry={onRetry}
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
+      </SubStepNavigationContext.Provider>
+
+      {/* Sub-step Previous / Next Controls */}
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <button
+          type="button"
+          disabled={subStep === 0}
+          onClick={() => {
+            navigator.vibrate?.(15);
+            setSubStep((s) => Math.max(0, s - 1));
+          }}
+          className="cg-btn-secondary min-h-[42px] px-5 rounded-xl text-xs sm:text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          disabled={subStep === ORIENTATION_TIME_ITEMS.length - 1}
+          onClick={() => {
+            navigator.vibrate?.(15);
+            setSubStep((s) => Math.min(ORIENTATION_TIME_ITEMS.length - 1, s + 1));
+          }}
+          className="cg-btn-primary min-h-[42px] px-5 rounded-xl text-xs sm:text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Next
+        </button>
+      </div>
     </SectionShell>
   );
 };
@@ -92,9 +270,12 @@ export const OrientationPlaceSection: React.FC<SectionProps> = ({
   const locationIncomplete = LOCATION_FIELDS.some(
     (field) => state.location[field.key].trim() === ''
   );
+  const [editingLocation, setEditingLocation] = useState(() => locationIncomplete);
   const allResponded = PLACE_ITEMS.every(
     (it) => (state.orientationPlace.items[it.key].response ?? '').trim() !== ''
   );
+
+  const showLocationSetup = examinerView && editingLocation;
 
   return (
     <SectionShell
@@ -113,24 +294,24 @@ export const OrientationPlaceSection: React.FC<SectionProps> = ({
         </ExaminerInstructions>
       }
     >
-      {examinerView ? (
-        <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4 md:p-5 space-y-4">
+      {showLocationSetup ? (
+        <div className="cg-subtle rounded-2xl p-4 sm:p-5 space-y-4">
           <div>
-            <p className="text-sm md:text-[15px] font-semibold uppercase tracking-[0.08em] text-blue-300/80">
+            <p className="text-sm font-bold uppercase tracking-[0.08em]">
               Assessment location{' '}
-              <span className="normal-case tracking-normal text-gray-500">
+              <span className="normal-case tracking-normal cg-text-muted font-medium">
                 — for the examiner, not the patient
               </span>
             </p>
-            <p className="text-[13px] md:text-sm text-gray-500 mt-1">
-              Enter where this assessment is taking place. These values are the
-              reference answers the AI uses to evaluate the patient&apos;s responses.
+            <p className="text-xs sm:text-sm cg-text-muted mt-1">
+              Enter where this assessment is taking place. Once saved, you will ask the 5
+              location questions one at a time.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {LOCATION_FIELDS.map((field) => (
               <div key={field.key}>
-                <p className="text-[13px] md:text-sm font-semibold uppercase tracking-[0.08em] text-gray-400 mb-1">
+                <p className="text-xs font-bold uppercase tracking-[0.08em] cg-text-muted mb-1">
                   {field.label}
                 </p>
                 <input
@@ -141,66 +322,115 @@ export const OrientationPlaceSection: React.FC<SectionProps> = ({
                       draft.location[field.key] = event.target.value;
                     })
                   }
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !locationIncomplete) {
+                      event.preventDefault();
+                      setEditingLocation(false);
+                    }
+                  }}
                   placeholder={field.placeholder}
                   className={inputClass}
                 />
               </div>
             ))}
           </div>
-          {locationIncomplete && (
-            <p className="text-[13px] text-amber-300/80">
-              Finish setting the assessment location — all five fields are required
-              before the assessment can continue.
-            </p>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            {locationIncomplete ? (
+              <p className="text-xs cg-text-muted">
+                Fill all 5 fields to start the questions.
+              </p>
+            ) : (
+              <span />
+            )}
+            {!locationIncomplete && (
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.vibrate?.(20);
+                  setEditingLocation(false);
+                }}
+                className="cg-btn-primary min-h-[44px] px-5 py-2 rounded-xl text-sm font-bold"
+              >
+                Save Location &amp; Start Questions
+              </button>
+            )}
+          </div>
         </div>
       ) : (
-        <div className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-4">
-          <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-amber-300/90">
-            {allResponded
-              ? 'Pending examiner verification'
-              : 'Examiner verification required to score'}
-          </p>
-          <p className="text-sm text-gray-300 mt-1.5 leading-relaxed">
-            {allResponded
-              ? 'Your responses are recorded but not scored. This section is scored against the assessment location (state, county, town, building, floor) that only the examiner can set — an examiner can verify it later.'
-              : 'Enter all five responses to continue. Scoring needs the assessment location, which only the examiner can set.'}
-          </p>
-          {allResponded && onHandoffToExaminer && (
-            <button
-              type="button"
-              onClick={onHandoffToExaminer}
-              className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-400/30 bg-amber-500/10 text-amber-300 transition-all duration-200 hover:bg-amber-500/20"
-            >
-              Hand off to examiner
-            </button>
+        <>
+          {examinerView ? (
+            <div className="cg-subtle rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="cg-text-muted">
+                Location:{' '}
+                <strong className="font-bold">
+                  {state.location.town}, {state.location.state} ({state.location.building}, Floor{' '}
+                  {state.location.floor})
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingLocation(true)}
+                className="cg-btn-secondary px-3 py-1 rounded-lg text-xs font-bold"
+              >
+                Edit Location
+              </button>
+            </div>
+          ) : (
+            <div className="cg-subtle rounded-xl border-l-4 border-l-amber-500 p-4">
+              <p className="text-[13px] font-bold uppercase tracking-[0.08em]">
+                {allResponded
+                  ? 'Pending examiner verification'
+                  : 'Examiner verification required to score'}
+              </p>
+              <p className="text-sm cg-text-muted mt-1.5 leading-relaxed">
+                {allResponded
+                  ? 'Your responses are recorded but not scored. This section is scored against the assessment location (state, county, town, building, floor) that only the examiner can set — an examiner can verify it later.'
+                  : 'Enter all five responses to continue. Scoring needs the assessment location, which only the examiner can set.'}
+              </p>
+              {allResponded && onHandoffToExaminer && (
+                <button
+                  type="button"
+                  onClick={onHandoffToExaminer}
+                  className="cg-btn-secondary mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  Hand off to examiner
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      )}
 
-      {PLACE_ITEMS.map((item) => {
-        const placeItem = state.orientationPlace.items[item.key];
-        const configured = state.location[item.key].trim() !== '';
-        return (
-          <AIScoredResponse
-            key={item.key}
-            question={item.prompt}
-            disabledNotice={
-              configured || !examinerView
-                ? undefined
-                : 'Set this field in the assessment location above to enable AI assessment.'
-            }
-            item={placeItem}
-            update={(patch) =>
-              update((draft) => {
-                Object.assign(draft.orientationPlace.items[item.key], patch);
-              })
-            }
-            phase={phase}
-            onRetry={onRetry}
+          <SingleQuestionPager
+            timelineLabel="Orientation to place question timeline"
+            items={PLACE_ITEMS.map((item) => {
+              const placeItem = state.orientationPlace.items[item.key];
+              const configured = state.location[item.key].trim() !== '';
+              return {
+                key: item.key,
+                label: item.label,
+                filled: placeItem.response.trim() !== '',
+                render: () => (
+                  <AIScoredResponse
+                    question={item.prompt}
+                    disabledNotice={
+                      configured || !examinerView
+                        ? undefined
+                        : 'Set this field in the assessment location above to enable AI assessment.'
+                    }
+                    item={placeItem}
+                    update={(patch) =>
+                      update((draft) => {
+                        Object.assign(draft.orientationPlace.items[item.key], patch);
+                      })
+                    }
+                    phase={phase}
+                    onRetry={onRetry}
+                  />
+                ),
+              };
+            })}
           />
-        );
-      })}
+        </>
+      )}
     </SectionShell>
   );
 };
@@ -231,20 +461,27 @@ export const RegistrationSection: React.FC<SectionProps> = ({ state, update, pha
         </ExaminerInstructions>
       }
     >
-      {REGISTRATION_OBJECTS.map((obj, index) => (
-        <AIScoredResponse
-          key={obj}
-          question={`Object ${index + 1}`}
-          item={state.registration.items[index]}
-          update={(patch) =>
-            update((draft) => {
-              Object.assign(draft.registration.items[index], patch);
-            })
-          }
-          phase={phase}
-          onRetry={onRetry}
-        />
-      ))}
+      <SingleQuestionPager
+        timelineLabel="Registration object timeline"
+        items={REGISTRATION_OBJECTS.map((obj, index) => ({
+          key: obj,
+          label: `Object ${index + 1}`,
+          filled: state.registration.items[index].response.trim() !== '',
+          render: () => (
+            <AIScoredResponse
+              question={`Object ${index + 1}`}
+              item={state.registration.items[index]}
+              update={(patch) =>
+                update((draft) => {
+                  Object.assign(draft.registration.items[index], patch);
+                })
+              }
+              phase={phase}
+              onRetry={onRetry}
+            />
+          ),
+        }))}
+      />
     </SectionShell>
   );
 };
@@ -403,25 +640,32 @@ export const AttentionSection: React.FC<SectionProps> = ({ state, update, phase,
       </div>
       <div className="pt-1">
         {isSerial7 ? (
-          state.attention.serial7.map((item, index) => (
-            <AIScoredResponse
-              key={`serial7-${index}`}
-              question={`Response ${index + 1}`}
-              hint={
-                SERIAL_7_EXPECTED[index]
-                  ? `Expected: ${SERIAL_7_EXPECTED[index]}`
-                  : undefined
-              }
-              item={item}
-              update={(patch) =>
-                update((draft) => {
-                  Object.assign(draft.attention.serial7[index], patch);
-                })
-              }
-              phase={phase}
-              onRetry={onRetry}
-            />
-          ))
+          <SingleQuestionPager
+            timelineLabel="Serial 7s timeline"
+            items={state.attention.serial7.map((item, index) => ({
+              key: `serial7-${index}`,
+              label: `Response ${index + 1}`,
+              filled: item.response.trim() !== '',
+              render: () => (
+                <AIScoredResponse
+                  question={`Response ${index + 1}`}
+                  hint={
+                    SERIAL_7_EXPECTED[index]
+                      ? ``
+                      : undefined
+                  }
+                  item={item}
+                  update={(patch) =>
+                    update((draft) => {
+                      Object.assign(draft.attention.serial7[index], patch);
+                    })
+                  }
+                  phase={phase}
+                  onRetry={onRetry}
+                />
+              ),
+            }))}
+          />
         ) : (
           <SpellWorldBlock state={state} update={update} phase={phase} onRetry={onRetry} />
         )}
@@ -455,20 +699,27 @@ export const DelayedRecallSection: React.FC<SectionProps> = ({ state, update, ph
         </ExaminerInstructions>
       }
     >
-      {state.delayedRecall.items.map((item, index) => (
-        <AIScoredResponse
-          key={index}
-          question={`Response ${index + 1}`}
-          item={item}
-          update={(patch) =>
-            update((draft) => {
-              Object.assign(draft.delayedRecall.items[index], patch);
-            })
-          }
-          phase={phase}
-          onRetry={onRetry}
-        />
-      ))}
+      <SingleQuestionPager
+        timelineLabel="Delayed recall timeline"
+        items={state.delayedRecall.items.map((item, index) => ({
+          key: `recall-${index}`,
+          label: `Response ${index + 1}`,
+          filled: item.response.trim() !== '',
+          render: () => (
+            <AIScoredResponse
+              question={`Response ${index + 1}`}
+              item={item}
+              update={(patch) =>
+                update((draft) => {
+                  Object.assign(draft.delayedRecall.items[index], patch);
+                })
+              }
+              phase={phase}
+              onRetry={onRetry}
+            />
+          ),
+        }))}
+      />
     </SectionShell>
   );
 };
@@ -499,68 +750,73 @@ export const NamingSection: React.FC<SectionProps> = ({ state, update, phase, on
         </ExaminerInstructions>
       }
     >
-      {slots.map((slot) => {
-        const object = getNamingObject(slot.objectId);
-        const naming = state.naming[slot.key];
-        return (
-          <div
-            key={slot.key}
-            className="rounded-xl border border-white/10 bg-white/[0.03] p-4 md:p-5 space-y-4"
-          >
-            {examinerView && (
-              <div>
-                <p className="text-[13px] md:text-sm font-semibold uppercase tracking-[0.08em] text-gray-400 mb-2">
-                  {slot.key === 'watch' ? 'Object 1' : 'Object 2'}
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="text-[13px] text-gray-500">Object:</label>
-                  <select
-                    value={object.id}
-                    onChange={(event) =>
-                      update((draft) => {
-                        draft.naming[slot.key === 'watch' ? 'watchObject' : 'pencilObject'] =
-                          event.target.value;
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-lg text-sm bg-white/5 border border-white/10 text-gray-300 focus:ring-2 focus:ring-blue-400/30 focus:border-blue-400/50"
-                  >
-                    {NAMING_OBJECTS.map((obj) => (
-                      <option key={obj.id} value={obj.id} className="bg-gray-900 text-white">
-                        {obj.label}
-                      </option>
-                    ))}
-                  </select>
+      <SingleQuestionPager
+        timelineLabel="Naming object timeline"
+        items={slots.map((slot, idx) => {
+          const object = getNamingObject(slot.objectId);
+          const naming = state.naming[slot.key];
+          return {
+            key: slot.key,
+            label: `Object ${idx + 1}`,
+            filled: naming.response.trim() !== '',
+            render: () => (
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 md:p-5 space-y-4">
+                {examinerView && (
+                  <div>
+                    <p className="text-[13px] md:text-sm font-semibold uppercase tracking-[0.08em] text-gray-400 mb-2">
+                      {slot.key === 'watch' ? 'Object 1' : 'Object 2'}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="text-[13px] text-gray-500">Object:</label>
+                      <select
+                        value={object.id}
+                        onChange={(event) =>
+                          update((draft) => {
+                            draft.naming[slot.key === 'watch' ? 'watchObject' : 'pencilObject'] =
+                              event.target.value;
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-lg text-sm bg-white/5 border border-white/10 text-gray-300 focus:ring-2 focus:ring-blue-400/30 focus:border-blue-400/50"
+                      >
+                        {NAMING_OBJECTS.map((obj) => (
+                          <option key={obj.id} value={obj.id} className="bg-gray-900 text-white">
+                            {obj.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4 flex flex-col items-center gap-2.5">
+                  <img
+                    src={object.image}
+                    alt="Object for the patient to name"
+                    className="w-28 h-28 sm:w-32 sm:h-32 object-contain"
+                  />
+                  <p className={questionTextClass}>What is this?</p>
+                  {examinerView && (
+                    <p className="text-[13px] text-gray-500"></p>
+                  )}
                 </div>
+
+                <AIScoredResponse
+                  question="What is this?"
+                  hint={examinerView ? `Expected answer: ${object.expected}` : undefined}
+                  item={naming}
+                  update={(patch) =>
+                    update((draft) => {
+                      Object.assign(draft.naming[slot.key], patch);
+                    })
+                  }
+                  phase={phase}
+                  onRetry={onRetry}
+                />
               </div>
-            )}
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-5 flex flex-col items-center gap-3">
-              <img
-                src={object.image}
-                alt="Object for the patient to name"
-                className="w-36 h-36 object-contain"
-              />
-              <p className={questionTextClass}>What is this?</p>
-              {examinerView && (
-                <p className="text-[13px] text-gray-500">Expected answer: {object.expected}</p>
-              )}
-            </div>
-
-            <AIScoredResponse
-              question="What is this?"
-              hint={examinerView ? `Expected answer: ${object.expected}` : undefined}
-              item={naming}
-              update={(patch) =>
-                update((draft) => {
-                  Object.assign(draft.naming[slot.key], patch);
-                })
-              }
-              phase={phase}
-              onRetry={onRetry}
-            />
-          </div>
-        );
-      })}
+            ),
+          };
+        })}
+      />
     </SectionShell>
   );
 };

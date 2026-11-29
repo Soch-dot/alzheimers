@@ -6,6 +6,9 @@ import type { MMSEState } from '../mmse/state';
 import { type PdfTheme } from '../mmse/reportPdf';
 import { PredictionPieChart } from './PredictionPieChart';
 import { ReportPreviewModal } from './ReportPreviewModal';
+import { useAssessmentMode } from '../mmse/mode';
+import { useI18n } from '../i18n';
+import { SpeakButton } from './SpeakButton';
 
 interface ResultCardProps {
   result: PredictionResponse;
@@ -42,6 +45,8 @@ export const ResultCard: React.FC<ResultCardProps> = ({
   mmseState,
 }) => {
   const [previewTheme, setPreviewTheme] = useState<PdfTheme | null>(null);
+  const mode = useAssessmentMode();
+  const { t } = useI18n();
   const tierStyle = TIER_STYLES[result.riskLevel];
   const riskPct = result.probability * 100;
   const lowRiskPct = Math.max(0, 100 - riskPct);
@@ -49,6 +54,74 @@ export const ResultCard: React.FC<ResultCardProps> = ({
   const handleOpenPdfPreview = (pdfTheme: PdfTheme) => {
     setPreviewTheme(pdfTheme);
   };
+
+  const riskLabel =
+    result.riskLevel === 'Low'
+      ? t('results.lowRisk')
+      : result.riskLevel === 'Moderate'
+      ? t('results.moderateRisk')
+      : t('results.highRisk');
+
+  const patientSummaryText =
+    result.riskLevel === 'Low'
+      ? t('results.patientLowDesc')
+      : result.riskLevel === 'Moderate'
+      ? t('results.patientModerateDesc')
+      : t('results.patientHighDesc');
+
+  if (mode === 'patient') {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.4 }}
+        className="relative w-full"
+      >
+        <div className="relative bg-black/40 backdrop-blur-2xl rounded-2xl sm:rounded-[2rem] shadow-xl border border-white/10 p-5 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight">
+              {t('results.patientTitle')}
+            </h2>
+            <SpeakButton text={`${riskLabel}. ${patientSummaryText}`} />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <span className={`inline-block px-6 py-3 rounded-2xl text-lg font-bold border ${tierStyle.badge}`}>
+              {riskLabel}
+            </span>
+            <div className="px-5 py-3 rounded-2xl bg-white/5 border border-white/10">
+              <span className="text-xs text-gray-400 block uppercase tracking-wider">
+                {t('results.mmseScore')}
+              </span>
+              <span className="text-xl font-bold text-white">{mmseScore} / 30</span>
+            </div>
+          </div>
+
+          <p className="text-base sm:text-lg text-gray-200 leading-relaxed">
+            {patientSummaryText}
+          </p>
+
+          <div className="flex flex-wrap gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => handleOpenPdfPreview('color')}
+              className="min-h-[52px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-base font-semibold bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg"
+            >
+              📄 {t('export.htmlReport')}
+            </button>
+          </div>
+
+          <ReportPreviewModal
+            open={previewTheme !== null}
+            initialTheme={previewTheme ?? 'color'}
+            title={`Report Preview — ${details.PatientName?.trim() || 'Patient'}`}
+            data={{ details, mmseScore, mmseState, result }}
+            onClose={() => setPreviewTheme(null)}
+          />
+        </div>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
