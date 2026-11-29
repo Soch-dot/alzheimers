@@ -1,6 +1,9 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { GlassCard } from './primitives';
+import { useAssessmentMode } from '../../mmse/mode';
+import { useI18n } from '../../i18n';
+import { SpeakButton } from '../SpeakButton';
 
 interface MMSEIntroductionProps {
   onStart: () => void;
@@ -9,54 +12,76 @@ interface MMSEIntroductionProps {
 }
 
 export const MMSEIntroduction: React.FC<MMSEIntroductionProps> = ({ onStart, onBack }) => {
+  const mode = useAssessmentMode();
+  const { t } = useI18n();
+  const isPatient = mode === 'patient';
+
+  const summaryText = isPatient ? t('mmse.patientIntro') : t('mmse.examinerIntro');
+
+  const rules = [
+    '11 cognitive sections totaling 30 points (Orientation, Memory, Attention, Recall, Language, and Drawing).',
+    'One question is shown at a time; complete all items in a section before moving to the next.',
+    'Everything runs 100% offline on your device — zero responses are uploaded to any server.',
+    'This is an informational cognitive screening aid, not a medical diagnosis.',
+  ];
+
   return (
     <motion.div
-      initial={{ opacity: 0, x: -24 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
     >
-      <GlassCard className="text-center p-8 md:p-10">
-        {onBack && (
-          <div className="flex justify-start -mt-2 mb-4">
+      <GlassCard className="p-5 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold cg-subtle mb-2">
+              11 Sections · 30 Points
+            </span>
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+              {t('mmse.title')}
+            </h2>
+            <p className="text-sm cg-text-muted mt-1">{summaryText}</p>
+          </div>
+          <SpeakButton text={`${t('mmse.title')}. ${summaryText}`} />
+        </div>
+
+        <div className="cg-subtle rounded-2xl p-4 sm:p-5 space-y-2.5 text-left">
+          <p className="text-xs font-bold uppercase tracking-wider cg-text-muted">
+            What We Collect &amp; Screening Rules
+          </p>
+          <ul className="space-y-2 text-xs sm:text-sm cg-text-muted list-disc pl-5">
+            {rules.map((r) => (
+              <li key={r} className="leading-relaxed">
+                {r}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-2">
+          {onBack ? (
             <button
               type="button"
               onClick={onBack}
-              className="text-sm text-gray-400 hover:text-white transition-colors"
+              className="cg-btn-secondary min-h-[48px] px-5 rounded-xl text-sm font-bold"
             >
-              ← Back
+              Previous
             </button>
-          </div>
-        )}
-        <h2 className="text-2xl md:text-3xl font-semibold text-white tracking-tight">
-          MMSE Assessment
-        </h2>
-        <p className="text-sm text-gray-400 font-light tracking-wide mt-2">
-          Mini-Mental State Examination
-        </p>
+          ) : (
+            <span />
+          )}
 
-        <div className="h-px w-24 mx-auto bg-gradient-to-r from-transparent via-white/20 to-transparent my-6" />
-
-        <p className="text-base md:text-lg text-gray-300 leading-relaxed max-w-md mx-auto">
-          This examiner-assisted assessment consists of 11 sections with a
-          maximum score of 30 points.
-        </p>
-        <p className="text-sm md:text-base text-gray-500 mt-4 leading-relaxed max-w-md mx-auto">
-          The examiner asks the questions and records the patient&apos;s responses,
-          then scores everything with one AI-assisted assessment. A few
-          sections are observation-based and are recorded by the examiner — AI
-          vision assistance for those will be added in a later milestone. This
-          is a screening tool — it is not a diagnosis.
-        </p>
-
-        <motion.button
-          type="button"
-          onClick={onStart}
-          whileHover={{ scale: 1.02, y: -2 }}
-          whileTap={{ scale: 0.98, y: 0 }}
-          className="mt-8 px-10 py-3.5 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white text-base font-semibold rounded-xl hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 transition-all duration-200 shadow-[0_4px_16px_rgba(59,130,246,0.4)] hover:shadow-[0_6px_24px_rgba(59,130,246,0.5)]"
-        >
-          Start Assessment
-        </motion.button>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.vibrate?.(20);
+              onStart();
+            }}
+            className="cg-btn-primary min-h-[50px] px-7 rounded-2xl text-base font-bold"
+          >
+            Start MMSE Assessment
+          </button>
+        </div>
       </GlassCard>
     </motion.div>
   );

@@ -22,33 +22,42 @@ const NUMBERS: Record<string, number> = {
   ninetieth: 90,
 };
 
-const SEASONS = new Set(['spring', 'summer', 'fall', 'autumn', 'winter']);
+const SEASONS = new Set([
+  'spring', 'summer', 'fall', 'autumn', 'winter', 'monsoon', 'rainy',
+  // Hindi / Marathi / Indian seasons (native & transliterated)
+  'गर्मी', 'ग्रीष्म', 'सर्दी', 'शीत', 'बरसात', 'मानसून', 'वसंत', 'पावसाळा', 'उन्हाळा', 'हिवाळा',
+  'garmi', 'sardi', 'barsat', 'vasant', 'unhala', 'hiwala', 'pavsala',
+  // Tamil / Telugu / Bengali
+  'கோடை', 'குளிர்', 'மழை', 'வசந்தம்',
+  'వేసవి', 'చలికాలం', 'వర్షాకాలం',
+  'গ্রীষ্ম', 'বর্ষা', 'শরৎ', 'শীত', 'বসন্ত',
+]);
 
 const DAYS: Record<string, number> = {
   // JS Date.getDay(): 0=Sunday..6=Saturday; Python weekday(): 0=Monday..6=Sunday.
   // We normalize to JS Date.getDay() here.
-  sunday: 0, sun: 0,
-  monday: 1, mon: 1,
-  tuesday: 2, tue: 2, tues: 2,
-  wednesday: 3, wed: 3,
-  thursday: 4, thu: 4, thur: 4, thurs: 4,
-  friday: 5, fri: 5,
-  saturday: 6, sat: 6,
+  sunday: 0, sun: 0, रविवार: 0, ravivar: 0, ஞாயிறு: 0, ఆదివారం: 0, রবিবার: 0,
+  monday: 1, mon: 1, सोमवार: 1, somvar: 1, திங்கள்: 1, సోమవారం: 1, সোমবার: 1,
+  tuesday: 2, tue: 2, tues: 2, मंगलवार: 2, mangalvar: 2, செவ்வாய்: 2, మంగళవారం: 2, মঙ্গলবার: 2,
+  wednesday: 3, wed: 3, बुधवार: 3, budhvar: 3, புதன்: 3, బుధవారం: 3, বুধবার: 3,
+  thursday: 4, thu: 4, thur: 4, thurs: 4, गुरुवार: 4, guruvar: 4, வியாழன்: 4, గురువారం: 4, বৃহস্পতিবার: 4,
+  friday: 5, fri: 5, शुक्रवार: 5, shukravar: 5, வெள்ளி: 5, శుక్రవారం: 5, শুক্রবার: 5,
+  saturday: 6, sat: 6, शनिवार: 6, shanivar: 6, சனி: 6, శనివారం: 6, শনিবার: 6,
 };
 
 const MONTHS: Record<string, number> = {
-  january: 1, jan: 1,
-  february: 2, feb: 2,
-  march: 3, mar: 3,
-  april: 4, apr: 4,
-  may: 5,
-  june: 6, jun: 6,
-  july: 7, jul: 7,
-  august: 8, aug: 8,
-  september: 9, sep: 9, sept: 9,
-  october: 10, oct: 10,
-  november: 11, nov: 11,
-  december: 12, dec: 12,
+  january: 1, jan: 1, जनवरी: 1, जानेवारी: 1, ஜனவரி: 1, జనవరి: 1, জানুয়ারি: 1,
+  february: 2, feb: 2, फरवरी: 2, फेब्रुवारी: 2, பிப்ரவரி: 2, ఫిబ్రవరి: 2, ফেব্রুয়ারি: 2,
+  march: 3, mar: 3, मार्च: 3, மார்ச்: 3, మార్చి: 3, মার্চ: 3,
+  april: 4, apr: 4, अप्रैल: 4, एप्रिल: 4, ஏப்ரல்: 4, ఏప్రిల్: 4, এপ্রিল: 4,
+  may: 5, मई: 5, मे: 5, மே: 5, మే: 5, মে: 5,
+  june: 6, jun: 6, जून: 6, ஜூன்: 6, జూన్: 6, জুন: 6,
+  july: 7, jul: 7, जुलाई: 7, जुलै: 7, ஜூலை: 7, జూలై: 7, জুলাই: 7,
+  august: 8, aug: 8, अगस्त: 8, ऑगस्ट: 8, ஆகஸ்ட்: 8, ఆగస్టు: 8, আগস্ট: 8,
+  september: 9, sep: 9, sept: 9, सितंबर: 9, सप्टेंबर: 9, செப்டம்பர்: 9, సెప్టెంబర్: 9, সেপ্টেম্বর: 9,
+  october: 10, oct: 10, अक्टूबर: 10, ऑक्टोबर: 10, அக்டோபர்: 10, అక్టోబర్: 10, অক্টোবর: 10,
+  november: 11, nov: 11, नवंबर: 11, नोव्हेंबर: 11, நவம்பர்: 11, నవంబర్: 11, নভেম্বর: 11,
+  december: 12, dec: 12, दिसंबर: 12, डिसेंबर: 12, டிசம்பர்: 12, డిసెంబర్: 12, ডিসেম্বর: 12,
 };
 
 const ARTICLES = ['a ', 'an ', 'the '];
@@ -65,10 +74,35 @@ const UNCERTAIN_PHRASES = [
   "i don't know", 'i do not know', "i don't remember", 'i do not remember',
   "can't remember", 'cant remember', 'cannot remember', 'dunno', 'unknown',
   'forgot', 'never mind',
+  'नहीं पता', 'याद नहीं', 'माहीत नाही', 'ஆதாரம் இல்லை', 'தெரியாது', 'తెలియదు', 'জানি না', 'মনে নেই',
 ];
 
+/**
+ * Multilingual equivalents for 3-word recall (Apple, Table, Penny) and
+ * common MMSE objects so Indian-language answers (native script or Romanized)
+ * score identically to English offline.
+ */
 const EQUIVALENTS: Record<string, Set<string>> = {
-  wristwatch: new Set(['watch', 'wrist watch']),
+  wristwatch: new Set(['watch', 'wrist watch', 'घड़ी', 'ghadi', 'हातातील घड्याळ', 'கைக்கடிகாரம்', 'చేతి గడియారం', 'হাতঘড়ি']),
+  pencil: new Set(['पेन्सिल', 'पेंसिल', 'पेन', 'பென்சில்', 'పెన్సిల్', 'পেন্সিল']),
+  apple: new Set(['सेब', 'seb', 'सफरचंद', 'safarchand', 'ஆப்பிள்', 'ఆపిల్', 'আপেল', 'appel']),
+  table: new Set(['मेज़', 'मेज', 'mez', 'mej', 'टेबल', 'மேசை', 'బల్ల', 'টেবিল']),
+  penny: new Set(['सिक्का', 'sikka', 'coin', 'नाणे', 'nane', 'நாணயம்', 'నాణెం', 'পয়সা', 'poisa']),
+  'सेब': new Set(['apple', 'seb']),
+  'मेज़': new Set(['table', 'mez', 'mej', 'मेज']),
+  'सिक्का': new Set(['penny', 'coin', 'sikka']),
+  'सफरचंद': new Set(['apple', 'safarchand']),
+  'टेबल': new Set(['table']),
+  'नाणे': new Set(['penny', 'coin', 'nane']),
+  'ஆப்பிள்': new Set(['apple']),
+  'மேசை': new Set(['table']),
+  'நாணயம்': new Set(['penny', 'coin']),
+  'ఆపిల్': new Set(['apple']),
+  'బల్ల': new Set(['table']),
+  'నాణెం': new Set(['penny', 'coin']),
+  'আপেল': new Set(['apple']),
+  'টেবিল': new Set(['table']),
+  'পয়সা': new Set(['penny', 'coin', 'poisa']),
 };
 
 const COMMON_VERBS = new Set([
@@ -276,10 +310,12 @@ export function evaluateOrientationTime(
     return makeResult(correct, 1.0, correct ? `Matches the current year (${expected}).` : `Expected ${expected}.`);
   }
   if (key === 'season') {
-    const expected = seasonFor(now.getMonth() + 1);
+    const month = now.getMonth() + 1;
+    const expected = seasonFor(month);
     const val = parseSeason(resp);
-    const correct = val === expected;
-    return makeResult(correct, 1.0, correct ? `Matches the current season (${expected}).` : `Expected ${expected}.`);
+    const isIndianMonsoon = month >= 6 && month <= 9 && (val === 'monsoon' || val === 'rainy');
+    const correct = val === expected || isIndianMonsoon;
+    return makeResult(correct, 1.0, correct ? `Matches the current season (${val}).` : `Expected ${expected}.`);
   }
   if (key === 'date') {
     const expected = now.getDate();
