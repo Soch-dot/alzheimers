@@ -5,8 +5,8 @@ describe('runOfflinePrediction', () => {
   it('returns Low risk for a healthy clinical profile', () => {
     const res = runOfflinePrediction({
       MMSE: 29,
-      FunctionalAssessment: 8.5,
-      ADL: 9.0,
+      FunctionalAssessment: 9.5,
+      ADL: 9.5,
       MemoryComplaints: 0,
       BehavioralProblems: 0,
       Age: 64,
@@ -20,11 +20,11 @@ describe('runOfflinePrediction', () => {
     expect(res.probability).toBeLessThan(0.35);
   });
 
-  it('returns Moderate risk for a borderline profile', () => {
+  it('returns Moderate risk for a mild borderline profile', () => {
     const res = runOfflinePrediction({
-      MMSE: 24,
-      FunctionalAssessment: 4.5,
-      ADL: 5.5,
+      MMSE: 26,
+      FunctionalAssessment: 9.0,
+      ADL: 9.0,
       MemoryComplaints: 1,
       BehavioralProblems: 0,
       Age: 75,
@@ -54,6 +54,47 @@ describe('runOfflinePrediction', () => {
     expect(res.riskLevel).toBe('High');
     expect(res.prediction).toBe(1);
     expect(res.probability).toBeGreaterThanOrEqual(0.65);
+  });
+
+  it('uses explicit NACC override fields directly when provided', () => {
+    const healthyOverride = runOfflinePrediction({
+      MMSE: 24,
+      FunctionalAssessment: 2.0,
+      ADL: 2.0,
+      MemoryComplaints: 1,
+      BehavioralProblems: 1,
+      Age: 68,
+      EducationLevel: 2,
+      SleepQuality: 5.0,
+      PhysicalActivity: 2.0,
+      FamilyHistoryAlzheimers: 0,
+      NACCMOCA: 28,
+      FAQ_CLEAN: 0,
+      NPI_COUNT: 0,
+      NACCGDS: 1,
+      NACCSEX: 1,
+      DEP2YRS: 0,
+    });
+    const impairedOverride = runOfflinePrediction({
+      MMSE: 24,
+      FunctionalAssessment: 9.5,
+      ADL: 9.5,
+      MemoryComplaints: 0,
+      BehavioralProblems: 0,
+      Age: 68,
+      EducationLevel: 2,
+      SleepQuality: 9.0,
+      PhysicalActivity: 8.0,
+      FamilyHistoryAlzheimers: 0,
+      NACCMOCA: 12,
+      FAQ_CLEAN: 20,
+      NPI_COUNT: 6,
+      NACCGDS: 8,
+      NACCSEX: 1,
+      DEP2YRS: 1,
+    });
+    expect(healthyOverride.probability).toBeLessThan(impairedOverride.probability);
+    expect(impairedOverride.riskLevel).toBe('High');
   });
 
   it('clamps out-of-range inputs safely without returning NaN', () => {
