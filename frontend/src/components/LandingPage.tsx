@@ -13,10 +13,10 @@ interface LandingPageProps {
 }
 
 const METRICS = [
-  { value: '95.2%', label: '5-Fold CV Accuracy' },
-  { value: '0.952', label: 'Mean ROC-AUC' },
-  { value: '92.2%', label: 'Screening Recall' },
-  { value: '2,149', label: 'Clinical Cohort Size' },
+  { value: '96.8%', label: 'Deployed NACC Accuracy' },
+  { value: '0.993', label: 'Deployed ROC-AUC' },
+  { value: '94.9%', label: 'Screening Recall' },
+  { value: '169K+', label: 'Real NACC Visits' },
   { value: '100%', label: 'Offline On-Device' },
 ];
 
@@ -34,22 +34,22 @@ const WORKFLOW_STEPS = [
   {
     step: 'Step 03',
     title: 'Calibrated Risk & Offline Reports',
-    desc: 'Evaluates 120 decision trees locally in milliseconds, updates the longitudinal dashboard, and generates print-ready HTML/PDF reports, CSV logs, and JSON backups.',
+    desc: 'Evaluates 200 XGBoost decision trees locally in milliseconds, updates the longitudinal dashboard, and generates print-ready HTML/PDF reports, CSV logs, and JSON backups.',
   },
 ];
 
 const METHODOLOGY_STEPS = [
   {
     tag: '01 · Cohort & Feature Curation',
-    title: '10 Non-Leaky Clinical & Lifestyle Inputs',
+    title: 'Real NACC + ADNI Clinical Cohorts (Zero CDR Leakage)',
     description:
-      'Trained on 2,149 patient records (35.37% positive rate), distilling 35 raw attributes down to 10 high-signal, non-circular screening features: MMSE, Functional Assessment, ADL, Memory Complaints, Behavioral Problems, Age, Education, Sleep Quality, Physical Activity, and Family History.',
+      'Trained on 169,433 real NACC clinical visits (47,831 unique subjects) and cross-validated against 7,417 ADNI multimodal visits (2,787 subjects). Circular diagnosis fields (CDR, NACCALZD, DEMENTED) are strictly blocked from input features.',
   },
   {
     tag: '02 · Model & Calibration',
-    title: '120-Tree Gradient-Boosted Classifier',
+    title: '200-Tree XGBoost Classifier (Subject-Grouped CV)',
     description:
-      'Trained with 5-fold stratified cross-validation and calibrated at a 0.45 classification threshold to prioritize early-screening sensitivity (92.24% recall), stratifying outputs into Low (<35%), Moderate (35–65%), and High (≥65%) risk tiers.',
+      'Evaluated with 5-fold StratifiedGroupKFold grouped by patient ID (NACCID/RID) and calibrated at a 0.45 threshold to prioritize recall (94.91% deployed, 96.00% full 47-feature), stratifying into Low (<35%), Moderate (35–65%), and High (≥65%) risk tiers.',
   },
   {
     tag: '03 · Cognitive & Vision Scoring',
@@ -61,23 +61,23 @@ const METHODOLOGY_STEPS = [
     tag: '04 · Zero-Server Deployment',
     title: 'Pure Client-Side Transpilation & PWA',
     description:
-      'The 120-tree ensemble is transpiled into a compact 180.7 KB zero-dependency JavaScript scorer and precached with Workbox so the /app PWA runs reliably offline.',
+      'The 200-tree NACC ensemble is transpiled into a zero-dependency 356.7 KB JavaScript scorer (69.3 KB minified chunk) and precached with Workbox so the /app PWA runs reliably offline.',
   },
 ];
 
 const CV_METRICS = [
-  { label: 'Accuracy', value: 95.21, std: '± 0.53%', color: 'var(--accent)' },
-  { label: 'ROC-AUC', value: 95.16, std: '± 1.14%', color: 'var(--success)' },
-  { label: 'F1 Score', value: 93.15, std: '± 0.84%', color: '#6366f1' },
-  { label: 'Recall', value: 92.24, std: '± 2.00%', color: '#f59e0b' },
+  { label: 'ROC-AUC', value: 99.34, std: 'Brier 0.0251', color: 'var(--success)' },
+  { label: 'PR-AUC', value: 99.03, std: 'NACC 10f', color: '#0ea5e9' },
+  { label: 'Accuracy', value: 96.78, std: 't = 0.45', color: 'var(--accent)' },
+  { label: 'F1 Score', value: 95.53, std: 'Recall 94.91%', color: '#6366f1' },
 ];
 
 const FOLD_DATA = [
-  { fold: 'Fold 1', acc: 95.81, auc: 95.96, f1: 94.04 },
-  { fold: 'Fold 2', acc: 94.65, auc: 95.25, f1: 92.31 },
-  { fold: 'Fold 3', acc: 94.65, auc: 93.19, f1: 92.20 },
-  { fold: 'Fold 4', acc: 95.35, auc: 95.57, f1: 93.42 },
-  { fold: 'Fold 5', acc: 95.57, auc: 95.84, f1: 93.77 },
+  { fold: 'NACC 10f', acc: 96.78, auc: 99.34, f1: 95.53 },
+  { fold: 'NACC 47f', acc: 97.44, auc: 99.61, f1: 96.45 },
+  { fold: 'ADNI Cog', acc: 97.53, auc: 99.16, f1: 95.39 },
+  { fold: 'ADNI Fusion', acc: 97.71, auc: 99.23, f1: 96.89 },
+  { fold: 'NACC→ADNI', acc: 94.72, auc: 98.17, f1: 89.54 },
 ];
 
 const TESTIMONIALS = [
@@ -114,7 +114,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     title: string;
     caption: string;
   } | null>(null);
-  // Fold chart geometry (Y range 90% - 98% for clear visual resolution)
+  // Benchmark chart geometry (Y range 92% - 100% for clear visual resolution)
   const w = 460;
   const h = 180;
   const padX = 42;
@@ -122,7 +122,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const plotW = w - padX * 2;
   const plotH = h - padY * 2;
 
-  const toY = (pct: number) => padY + plotH - ((pct - 90) / 8) * plotH;
+  const toY = (pct: number) => padY + plotH - ((pct - 92) / 8) * plotH;
   const toX = (i: number) => padX + (i / (FOLD_DATA.length - 1)) * plotW;
 
   const accPoints = FOLD_DATA.map((d, i) => `${toX(i).toFixed(1)},${toY(d.acc).toFixed(1)}`).join(' ');
@@ -191,8 +191,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <p className="text-base sm:text-lg cg-text-muted leading-relaxed max-w-2xl">
               CogniGuard unifies a senior-friendly guided assessment wizard, a complete 30-point
-              MMSE cognitive exam across 6 Indian languages, and a 95.2% accurate on-device ML risk
-              model — delivering clinical-grade screening anywhere, even without internet.
+              MMSE cognitive exam across 6 Indian languages, and a 96.8% accurate (0.993 AUC)
+              on-device NACC-trained ML risk model — delivering clinical-grade screening anywhere,
+              even without internet.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -294,7 +295,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Model Validation &amp; Results
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
-              5-Fold Stratified Cross-Validation (Threshold = 0.45)
+              Subject-Grouped Multi-Cohort Validation (NACC &amp; ADNI · T4 GPU)
             </h2>
           </div>
 
@@ -302,9 +303,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {/* Bar Chart: Mean CV Metrics */}
             <div className="cg-card rounded-3xl p-6 space-y-5">
               <div>
-                <h3 className="text-lg font-bold">Mean Cross-Validation Performance</h3>
+                <h3 className="text-lg font-bold">Deployed NACC 10-Feature Performance</h3>
                 <p className="text-xs cg-text-muted mt-0.5">
-                  Evaluated on 2,149 clinical records across 5 stratified folds
+                  Evaluated on 169,433 real NACC visits (47,831 subjects) via StratifiedGroupKFold
                 </p>
               </div>
 
@@ -337,9 +338,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="cg-card rounded-3xl p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-lg font-bold">Fold-by-Fold Stability Graph</h3>
+                  <h3 className="text-lg font-bold">Cross-Cohort &amp; Multimodal Benchmark</h3>
                   <p className="text-xs cg-text-muted mt-0.5">
-                    Consistent Accuracy &amp; ROC-AUC across all 5 stratified folds
+                    Accuracy &amp; ROC-AUC across NACC, ADNI, and blind external validation
                   </p>
                 </div>
                 <div className="flex items-center gap-3 text-xs font-bold">
@@ -355,7 +356,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-48 overflow-visible">
-                {[90, 94, 98].map((v) => {
+                {[92, 96, 100].map((v) => {
                   const y = toY(v);
                   return (
                     <g key={v}>
@@ -403,25 +404,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           {/* Colab Notebook Validation Figures */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[
               {
-                src: '/results/roc_auc_curve.png',
-                alt: '5-Fold Stratified ROC-AUC Curve (Mean AUC 0.9516)',
-                title: 'ROC-AUC Curve (0.9516)',
-                caption: 'True vs. False Positive Rate across 5 stratified folds.',
+                src: '/results/nacc_calibration_cm.png',
+                alt: 'Full NACC Calibration Curve and Confusion Matrix (n=169,433)',
+                title: 'Calibration Curve & Confusion Matrix (NACC)',
+                caption: '97.37% accuracy & 0.9959 ROC-AUC (Brier 0.0202) on 169,433 real NACC visits.',
               },
               {
-                src: '/results/confusion_matrix.png',
-                alt: 'Out-of-Fold Confusion Matrix at 0.45 Threshold',
-                title: 'Confusion Matrix (Threshold 0.45)',
-                caption: '95.21% accuracy and 92.24% screening recall on 2,149 records.',
-              },
-              {
-                src: '/results/relative_grain.png',
-                alt: 'Feature Importance / Relative Gain',
-                title: 'Feature Relative Gain',
-                caption: 'Contribution of MMSE, Functional, ADL, and lifestyle features.',
+                src: '/results/nacc_shap_summary.png',
+                alt: 'Full NACC SHAP Feature Attribution Summary',
+                title: 'SHAP Feature Attribution (47 NACC Features)',
+                caption: 'Top clinical drivers pushing predictions toward or away from dementia risk.',
               },
             ].map((fig) => (
               <button
