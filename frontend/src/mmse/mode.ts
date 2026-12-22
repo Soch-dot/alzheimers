@@ -45,7 +45,7 @@ export function isExaminerView(mode: AssessmentMode): boolean {
   return mode !== 'patient';
 }
 
-export const DEFAULT_ASSESSMENT_MODE: AssessmentMode = 'examiner';
+export const DEFAULT_ASSESSMENT_MODE: AssessmentMode = 'patient';
 
 export const AssessmentModeContext = createContext<AssessmentMode>(DEFAULT_ASSESSMENT_MODE);
 

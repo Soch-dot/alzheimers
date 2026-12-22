@@ -6,6 +6,7 @@ import { sectionResponseCounts } from '../../mmse/batch';
 import { useI18n } from '../../i18n';
 import { useAccessibility } from '../../mmse/accessibility';
 import { SpeakButton } from '../SpeakButton';
+import { CheckIcon } from '../icons';
 import {
   ATTENTION_TASKS,
   COPYING_REFERENCE_IMAGE,
@@ -554,7 +555,7 @@ const SpellWorldBlock: React.FC<SectionProps> = ({ state, update, phase, onRetry
       {phase === 'collect' ? (
         fullResponse.trim() ? (
           <div className="pt-3 border-t border-white/10 flex items-center gap-2">
-            <span className="text-emerald-300">✓</span>
+            <CheckIcon className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
             <p className="text-[13px] text-gray-400">Response recorded</p>
           </div>
         ) : null

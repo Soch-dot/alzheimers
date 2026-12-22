@@ -8,6 +8,7 @@ import {
   type PentagonScoreResult,
   type Point,
 } from '../../mmse/pentagonScorer';
+import { CheckIcon, XMarkIcon } from '../icons';
 
 interface Q11CanvasAssessmentProps {
   copying: CopyingState;
@@ -323,7 +324,7 @@ export const Q11CanvasAssessment: React.FC<Q11CanvasAssessmentProps> = ({
 
       {isPatientOnly && ai && (
         <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 flex items-center gap-2 text-sm text-emerald-200">
-          <span>✓</span>
+          <CheckIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Drawing recorded</span>
         </div>
       )}
@@ -332,11 +333,12 @@ export const Q11CanvasAssessment: React.FC<Q11CanvasAssessmentProps> = ({
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
-              className={`text-base font-semibold ${
+              className={`text-base font-semibold inline-flex items-center gap-1.5 ${
                 effective ? 'text-emerald-300' : 'text-rose-300'
               }`}
             >
-              {effective ? '✓ Pass — Intersecting Pentagons' : '✕ Fail — Criteria Not Met'}
+              {effective ? <CheckIcon className="w-4.5 h-4.5 shrink-0" aria-hidden="true" /> : <XMarkIcon className="w-4.5 h-4.5 shrink-0" aria-hidden="true" />}
+              {effective ? 'Pass — Intersecting Pentagons' : 'Fail — Criteria Not Met'}
             </span>
             <span className="text-sm font-semibold text-white">
               Score: {effective ? '1' : '0'} / 1

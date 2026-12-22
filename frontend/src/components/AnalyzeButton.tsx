@@ -19,7 +19,7 @@ export const AnalyzeButton: React.FC<AnalyzeButtonProps> = ({
       disabled={loading || disabled}
       whileHover={disabled || loading ? {} : { scale: 1.01, y: -2 }}
       whileTap={disabled || loading ? {} : { scale: 0.99, y: 0 }}
-      className="w-full px-8 py-4.5 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white text-base font-semibold rounded-xl hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 active:from-blue-700 active:via-blue-600 active:to-blue-700 transition-all duration-200 shadow-[0_4px_16px_rgba(59,130,246,0.4)] hover:shadow-[0_6px_24px_rgba(59,130,246,0.5)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:from-blue-600 disabled:hover:via-blue-500 disabled:hover:to-blue-600 disabled:hover:shadow-[0_4px_16px_rgba(59,130,246,0.4)] relative overflow-hidden"
+      className="cg-btn-primary w-full min-h-[58px] px-8 py-4 text-base font-black rounded-2xl relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {/* Shimmer effect */}
       <motion.div

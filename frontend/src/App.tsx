@@ -54,19 +54,8 @@ import {
 } from './mmse/history';
 
 const SUMMARY_STEP = MMSE_SECTIONS.length + 1;
-const THEME_KEY = 'cogniguard_theme_v1';
 
 type ThemeMode = 'dark' | 'light';
-
-function getInitialTheme(): ThemeMode {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    // ignore
-  }
-  return 'dark';
-}
 
 function isAppRoute(pathname: string): boolean {
   return pathname === '/app' || pathname.startsWith('/app/');
@@ -76,7 +65,7 @@ function App() {
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
-  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [theme, setTheme] = useState<ThemeMode>('light');
   const [mode, setMode] = useState<AssessmentMode>(DEFAULT_ASSESSMENT_MODE);
   const [details, setDetails] = useState<DetailsDraft>(EMPTY_DETAILS);
   const [phase, setPhase] = useState<AppPhase>('mode');
@@ -95,11 +84,6 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // ignore
-    }
   }, [theme]);
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
@@ -321,6 +305,7 @@ function App() {
         compactHero={phase === 'form'}
         topActions={topActions}
         sidebarExpanded={sidebarOpen}
+        wide={activeTab === 'assess' && (phase === 'mmse' || phase === 'form')}
         onLogoClick={() => navigate('/')}
         sidebar={
           <SidebarNav
@@ -370,7 +355,7 @@ function App() {
           />
         ) : phase === 'mode' || phase === 'details' || phase === 'mmse' ? (
           phase === 'mmse' ? (
-            <div className="flex justify-center mt-4 lg:-mx-[max(0px,calc(50vw-600px))] lg:px-4">
+            <div className="flex justify-center mt-4 w-full min-w-0">
               <div className="w-full">
                 <MMSEAssessment
                   onComplete={handleMmseComplete}
@@ -409,7 +394,7 @@ function App() {
             </div>
           )
         ) : (
-          <div className="flex justify-center mt-4 lg:-mt-8 lg:-mx-[max(0px,calc(50vw-600px))] lg:px-10">
+          <div className="flex justify-center mt-4 lg:-mt-8 w-full min-w-0">
             <div className="w-full max-w-[1400px] grid grid-cols-1 xl:grid-cols-[minmax(460px,520px)_minmax(0,1fr)] gap-6 xl:gap-12 items-start">
               <div className="w-full min-w-0">
                 <FormPanel onSubmit={handleSubmit}>

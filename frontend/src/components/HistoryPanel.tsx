@@ -7,7 +7,9 @@ import {
   type PdfTheme,
   type ReportData,
 } from '../mmse/reportPdf';
+import { useI18n } from '../i18n';
 import { ReportPreviewModal } from './ReportPreviewModal';
+import { CloseIcon } from './icons';
 
 interface HistoryPanelProps {
   open: boolean;
@@ -54,10 +56,18 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
   onClear,
   onClose,
 }) => {
+  const { t } = useI18n();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [reviewEntry, setReviewEntry] = useState<AssessmentHistoryEntry | null>(null);
   const [reviewTheme, setReviewTheme] = useState<PdfTheme>('color');
+
+  const riskKey = (level: 'Low' | 'Moderate' | 'High') =>
+    level === 'Low'
+      ? 'results.lowRisk'
+      : level === 'Moderate'
+      ? 'results.moderateRisk'
+      : 'results.highRisk';
 
   useEffect(() => {
     if (!open) {
@@ -85,7 +95,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-40 cg-overlay"
             aria-hidden="true"
           />
 
@@ -96,34 +106,34 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
             transition={{ type: 'spring', damping: 28, stiffness: 280 }}
             role="dialog"
             aria-modal="true"
-            aria-label="Offline Assessment History"
-            className="fixed inset-y-0 right-0 z-50 w-full max-w-[360px] sm:max-w-[440px] md:w-[440px] bg-gray-950/95 backdrop-blur-2xl border-l border-white/10 shadow-2xl flex flex-col"
+            aria-label={t('history.title')}
+            className="fixed inset-y-0 right-0 z-50 w-full max-w-[360px] sm:max-w-[440px] md:w-[440px] bg-[var(--bg-card)] border-l-2 border-[var(--border-subtle)] shadow-2xl flex flex-col"
           >
-            <div className="p-5 sm:p-6 border-b border-white/10 flex items-start justify-between gap-3">
+            <div className="p-5 sm:p-6 border-b-2 border-[var(--border-subtle)] flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg sm:text-xl font-semibold text-white tracking-tight">
-                  Offline Assessment History
+                <h2 className="text-lg sm:text-xl font-black tracking-tight">
+                  {t('history.title')}
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-400 mt-1">
-                  Full local backup ({entries.length} saved)
+                <p className="text-xs sm:text-sm cg-text-muted mt-1 font-semibold">
+                  {t('history.backup', { count: entries.length })}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close history panel"
-                className="inline-flex items-center justify-center px-3 py-1.5 rounded-xl text-sm font-medium border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+                aria-label={t('history.close')}
+                className="cg-btn-secondary inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-extrabold"
               >
-                ✕ Close
+                <CloseIcon className="w-4 h-4" aria-hidden="true" />
+                {t('history.close')}
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-3">
               {entries.length === 0 ? (
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-6 text-center">
-                  <p className="text-sm text-gray-400 leading-relaxed">
-                    No completed assessments saved yet. Complete a screening and click
-                    Analyze to save it here.
+                <div className="rounded-2xl cg-subtle p-6 text-center">
+                  <p className="text-sm cg-text-muted leading-relaxed font-semibold">
+                    {t('history.empty')}
                   </p>
                 </div>
               ) : (
@@ -134,31 +144,34 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                   return (
                     <div
                       key={entry.id}
-                      className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-3"
+                      className="rounded-2xl cg-card p-4 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1.5 min-w-0">
                           {displayName && (
-                            <p className="text-sm font-semibold text-white truncate">
+                            <p className="text-sm font-extrabold truncate">
                               {displayName}
                             </p>
                           )}
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`px-2.5 py-0.5 rounded-md text-xs font-semibold border ${
+                              className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold border ${
                                 BADGE_CLASS[entry.result.riskLevel]
                               }`}
                             >
-                              {entry.result.riskLevel} Risk ({pct}%)
+                              {t(riskKey(entry.result.riskLevel))} ({pct}%)
                             </span>
-                            <span className="text-xs font-semibold text-white">
+                            <span className="text-xs font-extrabold">
                               MMSE: {entry.mmseScore}/30
                             </span>
                           </div>
-                          <p className="text-xs text-gray-400 truncate">{dateStr}</p>
-                          <p className="text-[11px] text-gray-500">
-                            Age {entry.input.Age} · ADL {entry.input.ADL} · Func{' '}
-                            {entry.input.FunctionalAssessment}
+                          <p className="text-xs cg-text-muted font-semibold truncate">{dateStr}</p>
+                          <p className="text-[11px] cg-text-muted font-semibold">
+                            {t('history.ageLine', {
+                              age: entry.input.Age,
+                              adl: entry.input.ADL,
+                              func: entry.input.FunctionalAssessment,
+                            })}
                           </p>
                         </div>
 
@@ -170,40 +183,40 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                                 onDelete(entry.id);
                                 setConfirmDeleteId(null);
                               }}
-                              className="px-2.5 py-1 rounded-lg text-xs font-semibold border border-rose-400/40 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 transition-colors"
+                              className="cg-btn-danger px-2.5 py-1 rounded-lg text-xs font-extrabold"
                             >
-                              Confirm
+                              {t('history.confirm')}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="px-2 py-1 rounded-lg text-xs font-medium border border-white/10 bg-white/5 text-gray-400 hover:text-white transition-colors"
+                              className="cg-btn-secondary px-2.5 py-1 rounded-lg text-xs font-extrabold"
                             >
-                              Cancel
+                              {t('history.cancel')}
                             </button>
                           </div>
                         ) : (
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(entry.id)}
-                            className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium border border-white/10 bg-white/5 text-gray-400 hover:text-rose-300 hover:border-rose-400/30 hover:bg-rose-500/10 transition-colors"
+                            className="cg-btn-secondary shrink-0 px-2.5 py-1 rounded-lg text-xs font-extrabold hover:text-rose-500"
                           >
-                            Delete
+                            {t('history.delete')}
                           </button>
                         )}
                       </div>
 
                       {/* Option 1: Review in-app, Option 2: Download Color or B&W PDF */}
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t-2 border-current/10">
                         <button
                           type="button"
                           onClick={() => {
                             setReviewTheme('color');
                             setReviewEntry(entry);
                           }}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-all"
+                          className="cg-btn-secondary px-3 py-1.5 rounded-xl text-xs font-extrabold"
                         >
-                          Review
+                          {t('history.review')}
                         </button>
                         <button
                           type="button"
@@ -213,9 +226,9 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                               pdfTheme: 'color',
                             })
                           }
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white hover:from-blue-500 hover:to-blue-400 transition-all"
+                          className="cg-btn-primary px-3 py-1.5 rounded-xl text-xs font-extrabold"
                         >
-                          Color PDF
+                          {t('history.colorPdf')}
                         </button>
                         <button
                           type="button"
@@ -225,9 +238,9 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                               pdfTheme: 'bw',
                             })
                           }
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-white/10 bg-white/5 text-gray-200 hover:bg-white/10 transition-colors"
+                          className="cg-btn-secondary px-3 py-1.5 rounded-xl text-xs font-extrabold"
                         >
-                          B&amp;W PDF
+                          {t('history.bwPdf')}
                         </button>
                       </div>
                     </div>
@@ -237,11 +250,11 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
             </div>
 
             {entries.length > 0 && (
-              <div className="p-4 sm:p-5 border-t border-white/10">
+              <div className="p-4 sm:p-5 border-t-2 border-[var(--border-subtle)]">
                 {confirmClearAll ? (
                   <div className="space-y-2">
-                    <p className="text-xs text-rose-300 text-center font-medium">
-                      Delete all {entries.length} saved assessments? This cannot be undone.
+                    <p className="text-xs text-rose-500 text-center font-bold">
+                      {t('history.clearConfirmPrompt', { count: entries.length })}
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -250,16 +263,16 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                           onClear();
                           setConfirmClearAll(false);
                         }}
-                        className="px-4 py-2 rounded-xl text-xs font-semibold border border-rose-400/40 bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 transition-colors"
+                        className="cg-btn-danger px-4 py-2 rounded-xl text-xs font-extrabold"
                       >
-                        Yes, Clear All
+                        {t('history.clearConfirmTitle')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmClearAll(false)}
-                        className="px-4 py-2 rounded-xl text-xs font-semibold border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10 transition-colors"
+                        className="cg-btn-secondary px-4 py-2 rounded-xl text-xs font-extrabold"
                       >
-                        Cancel
+                        {t('history.cancel')}
                       </button>
                     </div>
                   </div>
@@ -267,9 +280,9 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmClearAll(true)}
-                    className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold border border-rose-400/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition-colors"
+                    className="cg-btn-danger w-full px-4 py-2.5 rounded-xl text-sm font-extrabold"
                   >
-                    Clear All History
+                    {t('history.clearAll')}
                   </button>
                 )}
               </div>
@@ -280,7 +293,12 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
           <ReportPreviewModal
             open={reviewEntry !== null}
             initialTheme={reviewTheme}
-            title={`Report Review — ${reviewEntry?.patientName || 'Patient'}`}
+            title={t('history.reportTitle', {
+              name:
+                reviewEntry?.patientName ||
+                reviewEntry?.details?.PatientName?.trim() ||
+                t('history.patient'),
+            })}
             data={reviewEntry ? entryToReportData(reviewEntry) : null}
             onClose={() => setReviewEntry(null)}
           />

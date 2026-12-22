@@ -6,6 +6,32 @@ import { useAssessmentMode } from '../mmse/mode';
 import { useI18n } from '../i18n';
 import { useAccessibility } from '../mmse/accessibility';
 import { SpeakButton } from './SpeakButton';
+import {
+  BooksIcon,
+  BrainIcon,
+  CalmIcon,
+  CaneIcon,
+  CheckCircleIcon,
+  DnaIcon,
+  DistressedIcon,
+  GradCapIcon,
+  HandshakeIcon,
+  HomeHeartIcon,
+  NeutralIcon,
+  PuzzleIcon,
+  RunIcon,
+  SchoolIcon,
+  SleepingIcon,
+  SmileIcon,
+  SofaIcon,
+  SproutIcon,
+  StarIcon,
+  StethoscopeIcon,
+  StrengthIcon,
+  ThoughtIcon,
+  WalkIcon,
+  WorriedIcon,
+} from './icons';
 
 interface AssessmentWizardProps {
   formData: DetailsDraft;
@@ -46,7 +72,7 @@ const TOTAL_JOURNEY_STEPS = 12; // 10 wizard steps + MMSE + Results
 
 interface ChoiceOption {
   value: string | number;
-  emoji: string;
+  icon: React.FC<{ className?: string }>;
   labelKey: string;
   descKey?: string;
 }
@@ -158,8 +184,13 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
                 active ? 'cg-option-active' : 'cg-option'
               }`}
             >
-              <span className="text-2xl sm:text-3xl shrink-0" aria-hidden="true">
-                {opt.emoji}
+              <span
+                className={`shrink-0 w-12 h-12 rounded-2xl flex items-center justify-center ${
+                  active ? 'cg-btn-primary' : 'cg-subtle'
+                }`}
+                aria-hidden="true"
+              >
+                <opt.icon className="w-6 h-6" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-base font-bold leading-snug">
@@ -194,8 +225,8 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
     if (!isExaminer && !isBoth) return null;
     const val = formData[field] ?? '';
     return (
-      <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-3 flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+      <div className="mt-4 rounded-2xl cg-subtle p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-extrabold uppercase tracking-wider cg-text-muted">
           {t('wizard.exactValue')} ({min}–{max})
         </span>
         <input
@@ -211,7 +242,7 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
               goNext();
             }
           }}
-          className="w-28 px-3 py-2 rounded-xl border border-white/15 bg-black/50 text-white text-sm font-semibold text-center focus:outline-none focus:ring-2 focus:ring-blue-400"
+          className="cg-input w-28 px-3 py-2 rounded-xl text-sm font-extrabold text-center"
         />
       </div>
     );
@@ -233,9 +264,9 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
                 }
               }}
               placeholder={t('wizard.patientName.placeholder')}
-              className="w-full min-h-[56px] px-4 py-3 rounded-2xl border border-white/15 bg-black/40 text-white text-lg placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              className="cg-input w-full min-h-[60px] px-4 py-3 rounded-2xl text-lg font-bold"
             />
-            <p className="text-xs sm:text-sm text-gray-400">{t('wizard.patientName.hint')}</p>
+            <p className="text-sm cg-text-muted font-semibold">{t('wizard.patientName.hint')}</p>
           </div>
         );
 
@@ -252,7 +283,7 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
                   haptic();
                   onFieldSet('Age', String(Math.max(50, ageNum - 1)));
                 }}
-                className="min-h-[56px] min-w-[56px] rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-2xl font-bold text-white"
+                className="cg-btn-secondary min-h-[60px] min-w-[60px] rounded-2xl text-2xl font-black"
                 aria-label="Decrease age"
               >
                 −
@@ -269,7 +300,7 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
                   }
                 }}
                 placeholder={t('wizard.age.placeholder')}
-                className="flex-1 min-h-[56px] px-4 py-3 rounded-2xl border border-white/15 bg-black/40 text-white text-2xl font-bold text-center focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="cg-input flex-1 min-h-[60px] px-4 py-3 rounded-2xl text-2xl font-black text-center"
               />
               <button
                 type="button"
@@ -277,7 +308,7 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
                   haptic();
                   onFieldSet('Age', String(Math.min(100, ageNum + 1)));
                 }}
-                className="min-h-[56px] min-w-[56px] rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 text-2xl font-bold text-white"
+                className="cg-btn-secondary min-h-[60px] min-w-[60px] rounded-2xl text-2xl font-black"
                 aria-label="Increase age"
               >
                 +
@@ -293,41 +324,39 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
                     haptic();
                     onFieldSet('Age', String(p));
                   }}
-                  className={`min-h-[44px] px-4 rounded-xl text-sm font-semibold border transition-all ${
-                    formData.Age === String(p)
-                      ? 'border-blue-400 bg-blue-500/20 text-white'
-                      : 'border-white/10 bg-white/5 text-gray-300 hover:bg-white/10'
+                  className={`min-h-[48px] px-4 rounded-2xl text-base font-extrabold transition-all ${
+                    formData.Age === String(p) ? 'cg-option-active' : 'cg-option'
                   }`}
                 >
                   {p}
                 </button>
               ))}
             </div>
-            <p className="text-xs sm:text-sm text-gray-400">{t('wizard.age.hint')}</p>
-            {ageErr && <p className="text-sm text-rose-400 font-medium">{ageErr}</p>}
+            <p className="text-sm cg-text-muted font-semibold">{t('wizard.age.hint')}</p>
+            {ageErr && <p className="text-sm text-rose-500 font-bold">{ageErr}</p>}
           </div>
         );
       }
 
       case 'EducationLevel':
         return renderChoiceCards('EducationLevel', [
-          { value: 0, emoji: '🌱', labelKey: 'wizard.education.none' },
-          { value: 1, emoji: '🏫', labelKey: 'wizard.education.highSchool' },
-          { value: 2, emoji: '🎓', labelKey: 'wizard.education.bachelors' },
-          { value: 3, emoji: '📚', labelKey: 'wizard.education.higher' },
+          { value: 0, icon: SproutIcon, labelKey: 'wizard.education.none' },
+          { value: 1, icon: SchoolIcon, labelKey: 'wizard.education.highSchool' },
+          { value: 2, icon: GradCapIcon, labelKey: 'wizard.education.bachelors' },
+          { value: 3, icon: BooksIcon, labelKey: 'wizard.education.higher' },
         ]);
 
       case 'FamilyHistoryAlzheimers':
         return renderChoiceCards('FamilyHistoryAlzheimers', [
           {
             value: 0,
-            emoji: '✅',
+            icon: CheckCircleIcon,
             labelKey: 'wizard.familyHistory.no',
             descKey: 'wizard.familyHistory.noDesc',
           },
           {
             value: 1,
-            emoji: '🧬',
+            icon: DnaIcon,
             labelKey: 'wizard.familyHistory.yes',
             descKey: 'wizard.familyHistory.yesDesc',
           },
@@ -337,13 +366,13 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
         return renderChoiceCards('MemoryComplaints', [
           {
             value: 0,
-            emoji: '🧠',
+            icon: BrainIcon,
             labelKey: 'wizard.memoryComplaints.no',
             descKey: 'wizard.memoryComplaints.noDesc',
           },
           {
             value: 1,
-            emoji: '💭',
+            icon: ThoughtIcon,
             labelKey: 'wizard.memoryComplaints.yes',
             descKey: 'wizard.memoryComplaints.yesDesc',
           },
@@ -353,13 +382,13 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
         return renderChoiceCards('BehavioralProblems', [
           {
             value: 0,
-            emoji: '😌',
+            icon: CalmIcon,
             labelKey: 'wizard.behavioralProblems.no',
             descKey: 'wizard.behavioralProblems.noDesc',
           },
           {
             value: 1,
-            emoji: '😟',
+            icon: WorriedIcon,
             labelKey: 'wizard.behavioralProblems.yes',
             descKey: 'wizard.behavioralProblems.yesDesc',
           },
@@ -371,25 +400,25 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
             {renderChoiceCards('SleepQuality', [
               {
                 value: '4.5',
-                emoji: '😫',
+                icon: DistressedIcon,
                 labelKey: 'wizard.sleepQuality.poor',
                 descKey: 'wizard.sleepQuality.poorDesc',
               },
               {
                 value: '6.0',
-                emoji: '😐',
+                icon: NeutralIcon,
                 labelKey: 'wizard.sleepQuality.fair',
                 descKey: 'wizard.sleepQuality.fairDesc',
               },
               {
                 value: '7.8',
-                emoji: '🙂',
+                icon: SmileIcon,
                 labelKey: 'wizard.sleepQuality.good',
                 descKey: 'wizard.sleepQuality.goodDesc',
               },
               {
                 value: '9.2',
-                emoji: '😴',
+                icon: SleepingIcon,
                 labelKey: 'wizard.sleepQuality.excellent',
                 descKey: 'wizard.sleepQuality.excellentDesc',
               },
@@ -404,25 +433,25 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
             {renderChoiceCards('PhysicalActivity', [
               {
                 value: '0.5',
-                emoji: '🛋️',
+                icon: SofaIcon,
                 labelKey: 'wizard.physicalActivity.sedentary',
                 descKey: 'wizard.physicalActivity.sedentaryDesc',
               },
               {
                 value: '2.5',
-                emoji: '🚶',
+                icon: WalkIcon,
                 labelKey: 'wizard.physicalActivity.light',
                 descKey: 'wizard.physicalActivity.lightDesc',
               },
               {
                 value: '5.5',
-                emoji: '🏃',
+                icon: RunIcon,
                 labelKey: 'wizard.physicalActivity.moderate',
                 descKey: 'wizard.physicalActivity.moderateDesc',
               },
               {
                 value: '8.5',
-                emoji: '💪',
+                icon: StrengthIcon,
                 labelKey: 'wizard.physicalActivity.active',
                 descKey: 'wizard.physicalActivity.activeDesc',
               },
@@ -439,19 +468,19 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
               [
                 {
                   value: '2.5',
-                  emoji: '🤝',
+                  icon: HandshakeIcon,
                   labelKey: 'wizard.functionalAssessment.needsHelp',
                   descKey: 'wizard.functionalAssessment.needsHelpDesc',
                 },
                 {
                   value: '5.5',
-                  emoji: '🧩',
+                  icon: PuzzleIcon,
                   labelKey: 'wizard.functionalAssessment.someHelp',
                   descKey: 'wizard.functionalAssessment.someHelpDesc',
                 },
                 {
                   value: '9.0',
-                  emoji: '🌟',
+                  icon: StarIcon,
                   labelKey: 'wizard.functionalAssessment.independent',
                   descKey: 'wizard.functionalAssessment.independentDesc',
                 },
@@ -470,19 +499,19 @@ export const AssessmentWizard: React.FC<AssessmentWizardProps> = ({
               [
                 {
                   value: '2.5',
-                  emoji: '🩺',
+                  icon: StethoscopeIcon,
                   labelKey: 'wizard.adl.dependent',
                   descKey: 'wizard.adl.dependentDesc',
                 },
                 {
                   value: '5.5',
-                  emoji: '🦯',
+                  icon: CaneIcon,
                   labelKey: 'wizard.adl.partial',
                   descKey: 'wizard.adl.partialDesc',
                 },
                 {
                   value: '9.0',
-                  emoji: '🏡',
+                  icon: HomeHeartIcon,
                   labelKey: 'wizard.adl.independent',
                   descKey: 'wizard.adl.independentDesc',
                 },
