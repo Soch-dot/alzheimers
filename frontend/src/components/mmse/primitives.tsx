@@ -5,6 +5,7 @@ import { effectiveCorrect } from '../../mmse/state';
 import { useAssessmentMode } from '../../mmse/mode';
 import { SpeakButton } from '../SpeakButton';
 import { useI18n } from '../../i18n';
+import { CheckIcon, XMarkIcon } from '../icons';
 
 interface GlassCardProps {
   children: React.ReactNode;
@@ -531,11 +532,18 @@ export const AIResultPanel: React.FC<AIResultPanelProps> = ({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`text-sm font-semibold ${ai.correct ? 'text-emerald-300' : 'text-rose-300'}`}>
-          {ai.correct ? '✓ Correct response' : '✕ Incorrect response'}
+        <span className={`text-sm font-semibold inline-flex items-center gap-1.5 ${ai.correct ? 'text-emerald-300' : 'text-rose-300'}`}>
+          {ai.correct ? <CheckIcon className="w-4 h-4 shrink-0" aria-hidden="true" /> : <XMarkIcon className="w-4 h-4 shrink-0" aria-hidden="true" />}
+          {ai.correct ? 'Correct response' : 'Incorrect response'}
         </span>
         {item.reviewRequired && !item.reviewed && (
-          <span className="text-[13px] font-semibold text-amber-300">⚠ Review required</span>
+          <span className="text-[13px] font-semibold text-amber-300 inline-flex items-center gap-1.5">
+            <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" />
+              <path d="M12 9v4M12 17h.01" />
+            </svg>
+            Review required
+          </span>
         )}
       </div>
       <div className="flex items-center gap-4 mt-1">
@@ -686,7 +694,7 @@ export const AIScoredResponse: React.FC<AIScoredResponseProps> = ({
         <PatientResponse value={item.response} onChange={onResponseChange} placeholder={placeholder} />
         {phase === 'collect' && item.response.trim() ? (
           <div className="pt-3 border-t border-white/10 flex items-center gap-2">
-            <span className="text-emerald-300">✓</span>
+            <CheckIcon className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
             <p className="text-[13px] text-gray-400">Response recorded</p>
           </div>
         ) : null}
@@ -709,7 +717,7 @@ export const AIScoredResponse: React.FC<AIScoredResponseProps> = ({
       {phase === 'collect' ? (
         item.response.trim() ? (
           <div className="pt-3 border-t border-white/10 flex items-center gap-2">
-            <span className="text-emerald-300">✓</span>
+            <CheckIcon className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
             <p className="text-[13px] text-gray-400">Response recorded</p>
           </div>
         ) : (

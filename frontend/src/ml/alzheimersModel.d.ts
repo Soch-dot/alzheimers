@@ -1,14 +1,14 @@
 export declare const MODEL_FEATURES: readonly [
-  'MMSE',
-  'FunctionalAssessment',
-  'ADL',
-  'MemoryComplaints',
-  'BehavioralProblems',
-  'Age',
-  'EducationLevel',
-  'SleepQuality',
-  'PhysicalActivity',
-  'FamilyHistoryAlzheimers',
+  'NACCAGE',
+  'EDUC',
+  'NACCSEX',
+  'NACCMMSE',
+  'NACCMOCA',
+  'FAQ_CLEAN',
+  'NPI_COUNT',
+  'NACCGDS',
+  'NACCFAM',
+  'DEP2YRS',
 ];
 
 export declare function predictOffline(

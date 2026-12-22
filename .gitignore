@@ -1,0 +1,9 @@
+# Raw clinical datasets (DUA-restricted ADNI & NACC — never commit)
+colab/dataset/
+
+# Local caches / logs
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

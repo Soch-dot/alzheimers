@@ -27,13 +27,13 @@ The offline model (`frontend/src/ml/alzheimersModel.js`) evaluates **10 features
 
 ### A note on data leakage (CDR removal)
 
-An earlier 5-feature research version of this project included CDR (Clinical Dementia Rating) as an input. That was a mistake — CDR is assigned by clinicians *after* they've already assessed dementia severity, so using it to predict dementia is circular. Catching and removing CDR leakage was an important part of the project's evolution (see [MODEL_TRAINING.md](./MODEL_TRAINING.md) for full details on both the historical 5-feature baseline and the current 10-feature offline model).
+An earlier 5-feature research version of this project included CDR (Clinical Dementia Rating) as an input. That was a mistake — CDR is assigned by clinicians *after* they've already assessed dementia severity, so using it to predict dementia is circular. Catching and removing CDR leakage was an important part of the project's evolution (see [MODEL_TRAINING.md](./colab/MODEL_TRAINING.md) for full details on both the historical 5-feature baseline and the current full-NACC offline model).
 
 ---
 
 ## Offline Architecture
 
-- **Offline ML Model**: 120-tree gradient-boosted decision-tree ensemble transpiled to pure JavaScript (`frontend/src/ml/alzheimersModel.js`), lazy-loaded on demand and precached by the service worker (`dist/sw.js`).
+- **Offline ML Model**: Full-NACC XGBoost ensemble (`n=169,433` real clinical visits across `47,831` subjects, **96.78% accuracy / 0.9934 ROC-AUC**) transpiled to pure JavaScript (`frontend/src/ml/alzheimersModel.js`), lazy-loaded on demand and precached by the service worker (`dist/sw.js`). See [colab/MODEL_TRAINING.md](./colab/MODEL_TRAINING.md) for full NACC, ADNI multimodal (**97.71% / 0.0193 Brier**), and cross-cohort results.
 - **Offline MMSE Engine** (`frontend/src/mmse/offlineRules.ts`): Deterministic scoring for Orientation to Time/Place, Registration, Serial 7s / WORLD backwards, Naming, Repetition, Three-Step Command, Reading, and Writing—using number-word parsing, case-insensitive Levenshtein fuzzy matching, and sentence heuristics.
 - **Q11 Intersecting Pentagons** (`frontend/src/mmse/pentagonScorer.ts`): Interactive pointer-events `<canvas>` (Ramer–Douglas–Peucker simplification, endpoint auto-closing, vertex counting, and overlap detection) plus an offline photo-upload scanner using adaptive thresholding and flood-fill region analysis.
 - **Offline History & PDF Reports** (`frontend/src/mmse/history.ts`, `reportPdf.ts`): Full assessment backups persisted in `localStorage` with an in-app **Report Preview Modal** supporting **Color** and **Black & White** printable/Save-as-PDF formats.

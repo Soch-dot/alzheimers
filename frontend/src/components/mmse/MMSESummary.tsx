@@ -5,6 +5,7 @@ import type { SectionResponseCount } from '../../mmse/batch';
 import type { BatchErrorInfo } from './MMSEAssessment';
 import { GlassCard } from './primitives';
 import { useAssessmentMode } from '../../mmse/mode';
+import { CheckIcon } from '../icons';
 
 interface MMSESummaryProps {
   phase: MmsePhase;
@@ -42,10 +43,10 @@ const BREAKDOWN: { title: string; key: keyof MMSEScores; max: number }[] = [
 ];
 
 const assessButtonClass =
-  'w-full px-8 py-3.5 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white text-base font-semibold rounded-xl hover:from-blue-500 hover:via-blue-400 hover:to-blue-500 transition-all duration-200 shadow-[0_4px_16px_rgba(59,130,246,0.4)] hover:shadow-[0_6px_24px_rgba(59,130,246,0.5)] disabled:opacity-40 disabled:cursor-not-allowed';
+  'cg-btn-primary w-full min-h-[56px] px-8 py-3.5 text-base font-black rounded-2xl disabled:opacity-40 disabled:cursor-not-allowed';
 
 const ghostButtonClass =
-  'w-full px-6 py-3 text-sm font-semibold border border-white/10 bg-white/5 text-gray-300 rounded-xl transition-all duration-200 hover:bg-white/10';
+  'cg-btn-secondary w-full min-h-[48px] px-6 py-3 text-sm font-extrabold rounded-2xl';
 
 export const MMSESummary: React.FC<MMSESummaryProps> = ({
   phase,
@@ -152,8 +153,9 @@ export const MMSESummary: React.FC<MMSESummaryProps> = ({
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-[0.12em] mb-3">
               MMSE Assessment
             </p>
-            <p className="text-2xl md:text-3xl font-semibold text-emerald-300 tracking-tight">
-              ✓ Responses complete
+            <p className="text-2xl md:text-3xl font-semibold text-emerald-300 tracking-tight inline-flex items-center gap-2.5">
+              <CheckIcon className="w-6 h-6" aria-hidden="true" />
+              Responses complete
             </p>
             <p className="text-sm text-gray-400 font-light mt-2">
               All required responses are recorded. The AI is not called while the

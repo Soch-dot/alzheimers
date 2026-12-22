@@ -61,9 +61,10 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [settings, setSettings] = useState<AccessibilitySettings>(loadSettings);
   const [speaking, setSpeaking] = useState(false);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const speakTimerRef = useRef<number | null>(null);
+  const resumeTimerRef = useRef<number | null>(null);
   const { meta } = useI18n();
 
   const ttsSupported =
@@ -74,7 +75,7 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!ttsSupported) return;
     const loadVoices = () => {
       const list = window.speechSynthesis.getVoices();
-      if (list.length > 0) setVoices(list);
+      if (list.length > 0) voicesRef.current = list;
     };
     loadVoices();
     window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
@@ -100,6 +101,10 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
       window.clearTimeout(speakTimerRef.current);
       speakTimerRef.current = null;
     }
+    if (resumeTimerRef.current !== null) {
+      window.clearInterval(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
     if (!ttsSupported) return;
     try {
       window.speechSynthesis.cancel();
@@ -113,66 +118,108 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
   const speak = useCallback(
     (text: string) => {
       if (!ttsSupported || !text.trim()) return;
+      const synth = window.speechSynthesis;
+
+      const clearResumeWatchdog = () => {
+        if (resumeTimerRef.current !== null) {
+          window.clearInterval(resumeTimerRef.current);
+          resumeTimerRef.current = null;
+        }
+      };
+
+      const start = () => {
+        try {
+          const utterance = new SpeechSynthesisUtterance(text);
+          const requested = (meta.speechLang || 'en-IN').toLowerCase();
+          const langPrefix = requested.split('-')[0];
+          const norm = (l: string) => l.toLowerCase().replace('_', '-');
+
+          // Voices can arrive late; refresh synchronously on each click.
+          const fresh = synth.getVoices();
+          if (fresh.length > 0) voicesRef.current = fresh;
+          const pool = voicesRef.current;
+
+          const match =
+            pool.find((v) => norm(v.lang) === requested) ??
+            pool.find((v) => norm(v.lang).startsWith(`${langPrefix}-`)) ??
+            pool.find((v) => norm(v.lang).startsWith(langPrefix)) ??
+            (langPrefix === 'mr'
+              ? pool.find((v) => norm(v.lang).startsWith('hi'))
+              : undefined);
+
+          if (match) {
+            utterance.voice = match;
+            utterance.lang = match.lang;
+          } else {
+            // Chrome/Edge on Windows stay completely silent when utterance.lang
+            // has no installed voice, so fall back to the system default voice.
+            utterance.lang = navigator.language || 'en-US';
+          }
+          utterance.rate = 0.92;
+          utterance.pitch = 1;
+          utterance.volume = 1;
+
+          utterance.onstart = () => {
+            clearResumeWatchdog();
+            setSpeaking(true);
+          };
+          utterance.onend = () => {
+            clearResumeWatchdog();
+            utteranceRef.current = null;
+            setSpeaking(false);
+          };
+          utterance.onerror = () => {
+            clearResumeWatchdog();
+            utteranceRef.current = null;
+            setSpeaking(false);
+          };
+
+          // Keep a strong reference: Chrome may garbage-collect the utterance
+          // mid-sentence and cut the audio off.
+          utteranceRef.current = utterance;
+          setSpeaking(true);
+          synth.speak(utterance);
+          // Chrome sometimes parks synthesis in a paused state right after speak().
+          try {
+            synth.resume();
+          } catch {
+            // ignore
+          }
+          resumeTimerRef.current = window.setInterval(() => {
+            try {
+              if (synth.paused) synth.resume();
+              if (!synth.speaking && !synth.pending) clearResumeWatchdog();
+            } catch {
+              clearResumeWatchdog();
+            }
+          }, 250);
+        } catch {
+          setSpeaking(false);
+        }
+      };
+
+      // A cancel() immediately followed by speak() is silently dropped on
+      // Chrome/Windows. Only delay when we actually need to cancel something,
+      // otherwise speak inside the user gesture (needed on iOS Safari).
       if (speakTimerRef.current !== null) {
         window.clearTimeout(speakTimerRef.current);
         speakTimerRef.current = null;
       }
-
-      try {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.resume?.();
-
-        // Short delay prevents Chrome/Windows from dropping speak() right after cancel()
+      if (synth.speaking || synth.pending) {
+        try {
+          synth.cancel();
+        } catch {
+          // ignore
+        }
         speakTimerRef.current = window.setTimeout(() => {
-          try {
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = meta.speechLang;
-            utterance.rate = 0.92;
-
-            const available =
-              voices.length > 0 ? voices : window.speechSynthesis.getVoices();
-            const target = meta.speechLang.toLowerCase();
-            const langPrefix = target.split('-')[0];
-
-            const match =
-              available.find((v) => v.lang.toLowerCase() === target) ??
-              available.find((v) =>
-                v.lang.toLowerCase().replace('_', '-').startsWith(`${langPrefix}-`)
-              ) ??
-              available.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ??
-              (langPrefix === 'mr'
-                ? available.find((v) => v.lang.toLowerCase().startsWith('hi'))
-                : undefined) ??
-              available.find((v) => v.lang.toLowerCase().includes('in')) ??
-              available[0];
-
-            if (match) {
-              utterance.voice = match;
-              utterance.lang = match.lang;
-            }
-
-            utterance.onstart = () => setSpeaking(true);
-            utterance.onend = () => {
-              utteranceRef.current = null;
-              setSpeaking(false);
-            };
-            utterance.onerror = () => {
-              utteranceRef.current = null;
-              setSpeaking(false);
-            };
-
-            utteranceRef.current = utterance;
-            setSpeaking(true);
-            window.speechSynthesis.speak(utterance);
-          } catch {
-            setSpeaking(false);
-          }
-        }, 45);
-      } catch {
-        setSpeaking(false);
+          speakTimerRef.current = null;
+          start();
+        }, 90);
+      } else {
+        start();
       }
     },
-    [ttsSupported, meta.speechLang, voices]
+    [ttsSupported, meta.speechLang]
   );
 
   useEffect(() => () => stopSpeaking(), [stopSpeaking]);

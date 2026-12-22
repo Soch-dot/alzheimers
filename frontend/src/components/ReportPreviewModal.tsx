@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { buildReportHtml, type PdfTheme, type ReportData } from '../mmse/reportPdf';
+import { CloseIcon } from './icons';
 
 interface ReportPreviewModalProps {
   open: boolean;
@@ -38,22 +39,20 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-6"
+      className="fixed inset-0 z-[60] cg-overlay flex items-center justify-center p-2 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Report Review"
     >
-      <div className="w-full max-w-4xl h-[90vh] bg-gray-950 border border-white/15 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-white">{title}</span>
+      <div className="w-full max-w-4xl h-[90vh] cg-card rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-4 py-3 border-b-2 border-current/10 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-extrabold">{title}</span>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setTheme('color')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                theme === 'color'
-                  ? 'bg-blue-500/20 border-blue-400/50 text-blue-300'
-                  : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10'
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors ${
+                theme === 'color' ? 'cg-option-active' : 'cg-option'
               }`}
             >
               Color
@@ -61,10 +60,8 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             <button
               type="button"
               onClick={() => setTheme('bw')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                theme === 'bw'
-                  ? 'bg-white/20 border-white/40 text-white'
-                  : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10'
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors ${
+                theme === 'bw' ? 'cg-option-active' : 'cg-option'
               }`}
             >
               B&amp;W
@@ -78,16 +75,17 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                   win.print();
                 }
               }}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 text-white hover:from-blue-500 hover:to-blue-400 transition-all"
+              className="cg-btn-primary px-3.5 py-1.5 rounded-xl text-xs font-extrabold"
             >
               Print / Save PDF
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+              className="cg-btn-secondary px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5"
             >
-              ✕ Close
+              <CloseIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              Close
             </button>
           </div>
         </div>
